@@ -1,4 +1,4 @@
-# 探区寻宝 AR · prototype
+# District Quest AR (探区寻宝) · prototype
 
 Location-based mobile AR exploration game prototype (single `index.html`, three.js).
 
@@ -8,7 +8,7 @@ Location-based mobile AR exploration game prototype (single `index.html`, three.
 - Real camera, GPS and gyroscope work when opened over https on a phone; otherwise it falls back to simulated walking
 - Levels and XP, orb count, wild creatures that dodge and flee, sound and vibration
 - Day / night map by local time, compass to the nearest spot, first-run tutorial, AR on/off toggle
-- Chinese / English toggle (spot, creature and gift names are pairs in the config)
+- English by default, with a Chinese toggle (spot, creature and gift names are pairs in the config)
 - Real-time shadows, gradient sky, windowed buildings that light up at night, flowing river, street lamps, outlined cartoon creatures
 - Each spot replayable every 24 h; redeem gives a scannable QR voucher with expiry and a staff hold-to-confirm step
 

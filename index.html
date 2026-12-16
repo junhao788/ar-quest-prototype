@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#12b5c9">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>探区寻宝 AR · District Quest</title>
-<meta name="claude:search" content="A bilingual Chinese and English location-based mobile AR creature-catching game prototype in the style of walk-around exploration games. A shaded 3D cartoon map with day and night, sky, river and windowed buildings shows your avatar, district landmarks and wandering original outlined creatures; walk close, open the camera view and throw a crystal orb to catch them, level up, then draw A, B or C badges and redeem a full set for a scannable gift voucher.">
+<title>District Quest AR · 探区寻宝</title>
+<meta name="claude:search" content="A bilingual English-first (with Chinese) location-based mobile AR creature-catching game prototype in the style of walk-around exploration games. A shaded 3D cartoon map with day and night, sky, river and windowed buildings shows your avatar, district landmarks and wandering original outlined creatures; walk close, open the camera view and throw a crystal orb to catch them, level up, then draw A, B or C badges and redeem a full set for a scannable gift voucher.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--main:#12b5c9;--deep:#0a6f7d;--hot:#ff3d7f;--sun:#ffd23f;--ok:#2fbf71;--ink:#0f2730;--card:#fff;--glass:#ffffffd9;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
@@ -147,7 +147,7 @@ details ol{padding-inline-start:20px;margin:8px 0;font-size:14px}
 </style>
 </head>
 <body>
-<div id="loading"><div class="orbL"></div><h1>探区寻宝</h1><div class="sub">DISTRICT QUEST</div><div class="lb"><span></span></div><div id="loadMsg"></div></div>
+<div id="loading"><div class="orbL"></div><h1>District Quest</h1><div class="sub">探区寻宝 AR</div><div class="lb"><span></span></div><div id="loadMsg"></div></div>
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <canvas id="gl"></canvas>
 <div id="vig"></div>
@@ -239,12 +239,12 @@ const $=s=>document.querySelector(s);
 if(!window.THREE){$('#loadMsg').textContent='3D engine failed to load / 3D 引擎载入失败';throw 0}
 const T=THREE;
 const KEY='arquest.v2';
-const fresh=()=>({bag:{A:0,B:0,C:0},dex:{lantern:0,fish:0,bun:0},played:{},redeemed:null,anchor:null,xp:0,orbs:START_ORBS,tut:false,mute:false,arOff:false,lang:/^zh/i.test(navigator.language||'')?'zh':'en'});
+const fresh=()=>({bag:{A:0,B:0,C:0},dex:{lantern:0,fish:0,bun:0},played:{},redeemed:null,anchor:null,xp:0,orbs:START_ORBS,tut:false,mute:false,arOff:false,lng:'en'});
 let S=fresh();
 try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(S,o);if(typeof o.redeemed==='string')S.redeemed={code:o.redeemed,at:Date.now(),used:false}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 /* 语言 */
-const EN=()=>S.lang==='en';
+const EN=()=>S.lng!=='zh';
 const L=(zh,en)=>EN()?en:zh;
 const N=x=>Array.isArray(x)?(EN()?x[1]:x[0]):x;
 let tipT;function tip(m,ms=2600){$('#tip').textContent=m;$('#tip').classList.add('on');clearTimeout(tipT);tipT=setTimeout(()=>$('#tip').classList.remove('on'),ms)}
@@ -676,7 +676,7 @@ $('#redeemBtn').onclick=()=>{if(!S.redeemed){SPOTS.forEach(s=>S.bag[s.id]--);S.r
  b.addEventListener('pointerdown',()=>{if(!S.redeemed||S.redeemed.used)return;const h=hold={c:false};bar.style.transition='width 2s linear';bar.style.width='100%';
   setTimeout(()=>{if(h.c)return;S.redeemed.used=Date.now();save();sfx('catch');buzz(80);showVoucher();tip(L('已核销','Confirmed'))},2000)});
  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop))}
-$('#reset').onclick=()=>{const keep={anchor:S.anchor,mute:S.mute,tut:true,arOff:S.arOff,lang:S.lang};S=Object.assign(fresh(),keep);save();openSheet();drawChips();drawNear();drawLv();tip(L('进度已重置','Progress reset'))};
+$('#reset').onclick=()=>{const keep={anchor:S.anchor,mute:S.mute,tut:true,arOff:S.arOff,lng:S.lng};S=Object.assign(fresh(),keep);save();openSheet();drawChips();drawNear();drawLv();tip(L('进度已重置','Progress reset'))};
 $('#recenter').onclick=()=>{if(!gps){tip(L('拿不到 GPS，地点保持示范位置','No GPS. Spots stay at the demo positions'));return}S.anchor=null;save();location.reload()};
 
 /* 新手教学 */
@@ -687,13 +687,13 @@ function tutorial(){modal(`<h2>${L('欢迎来探区！','Welcome, explorer!')}</
  </div><button id="mok">${L('开始探索','Start exploring')}</button>`);$('#mok').onclick=()=>{S.tut=true;save();hideModal();sfx('tap')}}
 
 /* 语言切换 */
-function applyLang(){document.documentElement.lang=EN()?'en':'zh';document.title=EN()?'District Quest AR':'探区寻宝 AR';
+function applyLang(){document.documentElement.lang=EN()?'en':'zh';document.title=EN()?'District Quest AR':'探区寻宝 AR';$('#loading h1').textContent=EN()?'District Quest':'探区寻宝';$('#loading .sub').textContent=EN()?'探区寻宝 AR':'DISTRICT QUEST';
  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=el.dataset.t.split('|')[EN()?1:0]});
  $('#langBtn').textContent=EN()?'中文':'EN';
  $('#flowList').innerHTML=(EN()?['Walk to a light pillar until you are inside the white circle. The arrow at bottom right leads you to the nearest spot.','Tap the spot and open the camera. The spot guardian appears in the real scene.','Swipe up to throw an orb. Hit it when the coloured ring is smallest for the best chance.','Catching a guardian draws an A, B or C badge. Each spot favours its own badge and can be played once every '+COOLDOWN_H+' hours.','Wild creatures on the way can be caught too, for XP, orbs and your creature log.','Collect A + B + C to get a voucher code. Staff scan it or hold to confirm.']
   :['走到地图上的光柱附近，进入白色圆圈范围。按右下角箭头会带你去最近的地点。','点地点，开镜头。地点守护精灵出现在真实画面里。','往上滑丢探索球，彩色圈缩到最小时命中，最容易抓到。','抓到地点守护精灵就抽奖：A、B 或 C 徽章，在哪个地点抽，那个地点的徽章机率最高。每个地点每 '+COOLDOWN_H+' 小时可以玩一次。','路上的野生精灵也可以抓，收进图鉴、加经验和探索球。','集齐 A + B + C 生成兑换码，柜台扫码或长按核销。']).map(x=>'<li>'+x+'</li>').join('');
  drawLabels();drawNear();drawLv();setMode(useGPS);drawArTop();if(mode==='ar')bg();if($('#sheet').classList.contains('on'))openSheet()}
-$('#langBtn').onclick=()=>{S.lang=EN()?'zh':'en';save();sfx('tap');applyLang()};
+$('#langBtn').onclick=()=>{S.lng=EN()?'zh':'en';save();sfx('tap');applyLang()};
 
 /* ---------- 主循环 ---------- */
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);MC.aspect=AC.aspect=w/h;MC.updateProjectionMatrix();AC.updateProjectionMatrix()}
