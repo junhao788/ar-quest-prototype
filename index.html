@@ -561,14 +561,25 @@ function setMode(g){useGPS=g&&gps;const lost=gps&&Date.now()-gpsT>30000;$('#mode
 $('#modeBtn').onclick=()=>{sfx('tap');if(!gps){tip(window.isSecureContext?L('等待 GPS…请允许定位。现在点地面就会走过去。','Waiting for GPS… allow location. Tap the ground to walk meanwhile.'):L('这里拿不到 GPS：要在 https 网址用手机打开。现在点地面就会走过去。','No GPS here: open the https link on a phone. Tap the ground to walk meanwhile.'),4200);return}setMode(!useGPS);tip(useGPS?L('真实 GPS 模式','Real GPS mode'):L('模拟走路：点地面走过去','Simulated: tap the ground to walk'))};
 
 /* ---------- 地图操作 ---------- */
-let yaw=0,dist=190,yawV=0;const pitch=.72;const ptrs=new Map();let drag=0,pinch0=0,mode='map';
-cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});drag=0;yawV=0;if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y)}if(mode==='ar')arDown(e)});
+/* 镜头：目标值 (yawT/distT/pitchT) + 每帧平滑跟随 */
+const DMIN=55,DMAX=320,PMIN=.42,PMAX=1.25;
+let yaw=0,yawT=0,dist=190,distT=190,pitch=.72,pitchT=.72,yawV=0;const camT=new T.Vector3(),camLook=new T.Vector3();
+const ptrs=new Map();let drag=0,pinch0=0,ang0=0,mode='map',lastTap=0,lastTapXY=null;
+const clampD=d=>Math.max(DMIN,Math.min(DMAX,d)),clampP=p=>Math.max(PMIN,Math.min(PMAX,p));
+function two(){const[a,b]=[...ptrs.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y),a:Math.atan2(b.y-a.y,b.x-a.x)}}
+cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});drag=0;yawV=0;if(ptrs.size===2){const q=two();pinch0=q.d;ang0=q.a}if(mode==='ar')arDown(e)});
 cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;
- if(mode==='map'){if(ptrs.size===2){p.x=e.clientX;p.y=e.clientY;const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0)dist=Math.max(80,Math.min(300,dist*pinch0/d));pinch0=d;drag=99}else{const dx=e.clientX-p.x;yawV=-dx*.008;yaw+=yawV;drag+=Math.abs(dx)+Math.abs(e.clientY-p.y)}}
+ if(mode==='map'){if(ptrs.size===2){p.x=e.clientX;p.y=e.clientY;const q=two();
+   if(pinch0)distT=clampD(distT*pinch0/q.d);let da=q.a-ang0;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;yawT+=da;pinch0=q.d;ang0=q.a;drag=99}
+  else if(ptrs.size===1){const dx=e.clientX-p.x,dy=e.clientY-p.y;drag+=Math.abs(dx)+Math.abs(dy);
+   if(drag>6){yawV=-dx*.008;yawT+=yawV;pitchT=clampP(pitchT+dy*.004)}}}
  p.x=e.clientX;p.y=e.clientY;if(mode==='ar')arMove(e)});
-const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(mode==='map'&&drag<10&&ptrs.size===0){yawV=0;mapTap(e)}else if(mode==='ar')arUp(e)};
+const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+ if(mode==='map'&&drag<10&&ptrs.size===0){yawV=0;const n=performance.now(),xy=[e.clientX,e.clientY];
+  if(n-lastTap<320&&lastTapXY&&Math.hypot(xy[0]-lastTapXY[0],xy[1]-lastTapXY[1])<40){lastTap=0;distT=distT>130?75:200;pitchT=distT<130?.6:.78;if(!useGPS){target=null;tgtMark.visible=false}sfx('tap');return}
+  lastTap=n;lastTapXY=xy;mapTap(e)}else if(mode==='ar')arUp(e)};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);swipe=null});
-cv.addEventListener('wheel',e=>{if(mode==='map')dist=Math.max(80,Math.min(300,dist*(1+e.deltaY*.001)))},{passive:true});
+cv.addEventListener('wheel',e=>{if(mode==='map')distT=clampD(distT*(1+e.deltaY*.001))},{passive:true});
 const ray=new T.Raycaster(),ndc=new T.Vector2();
 function rootOf(o){while(o&&!o.userData.kind)o=o.parent;return o}
 function mapTap(e){
@@ -591,7 +602,7 @@ $('#near').onclick=e=>{const b=e.target.closest('button');if(!b)return;sfx('tap'
  if(!ready(o.s))return tip(L(N(o.s.name)+' 已完成，'+coolLeft(o.s)+'可以再玩',N(o.s.name)+' done. Play again '+coolLeft(o.s)));if(d<=RANGE+8)return openAR(o.s.guard,o.s);
  if(useGPS)return tip(L('请走到 '+N(o.s.name)+'（还有 '+Math.round(d)+' 米）','Walk to '+N(o.s.name)+' ('+Math.round(d)+' m left)'));walkTo(o.g.position.clone().add(new T.Vector3(0,0,14)))};
 $('#compass').onclick=()=>{sfx('tap');const o=nearestSpot();if(!o)return tip(L('今天三个地点都完成了！打开背包看看','All spots done today! Check your bag'));
- const d=Math.round(dist2(o.g));yaw=Math.atan2(-(o.g.position.x-pos.x),-(o.g.position.z-pos.z));
+ const d=Math.round(dist2(o.g));{let a=Math.atan2(-(o.g.position.x-pos.x),-(o.g.position.z-pos.z));a=yawT+Math.atan2(Math.sin(a-yawT),Math.cos(a-yawT));yawT=a}
  if(useGPS)tip(L('最近：'+N(o.s.name)+'，'+d+' 米，箭头方向走','Nearest: '+N(o.s.name)+', '+d+' m. Follow the arrow'));else{walkTo(o.g.position.clone().add(new T.Vector3(0,0,14)));tip(L('走去 ','Walking to ')+N(o.s.name))}};
 function drawChips(){$('#chips').innerHTML=SPOTS.map(s=>`<span class="chip ${S.bag[s.id]?'got':''}" style="--c:${s.color}">${s.id}${S.bag[s.id]?'×'+S.bag[s.id]:''}</span>`).join('');
  $('#bagDot').classList.toggle('on',SPOTS.every(s=>S.bag[s.id]>0)&&!S.redeemed)}
@@ -774,7 +785,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){running=fa
 function loop(now){if(!running)return;const dt=Math.min(.05,Math.max(0,(now-last)/1000)),t=now/1000;last=now;
  if(mode==='map'){
   let moving=false;
-  if(!ptrs.size&&Math.abs(yawV)>.0005){yaw+=yawV;yawV*=.92}
+  if(!ptrs.size&&Math.abs(yawV)>.0005){yawT+=yawV;yawV*=.92}
   if(useGPS&&gpsPos){tmp.copy(gpsPos).sub(pos);const L2=tmp.length();if(L2>.5){av.rotation.y=Math.atan2(tmp.x,tmp.z)}moving=L2>1.5;pos.lerp(gpsPos,Math.min(1,dt*2));target=null;tgtMark.visible=false;
    accRing.visible=gpsAcc>8;accRing.position.set(pos.x,.12,pos.z);accRing.scale.setScalar(Math.min(gpsAcc,100))}
   else if(target){accRing.visible=false;tmp.copy(target).sub(pos);const L2=tmp.length();if(L2<.8){target=null;tgtMark.visible=false}else{av.rotation.y=Math.atan2(tmp.x,tmp.z);pos.addScaledVector(tmp.normalize(),Math.min(L2,22*dt));moving=true}}
@@ -792,7 +803,10 @@ function loop(now){if(!running)return;const dt=Math.min(.05,Math.max(0,(now-last
    if(r){const a=o.spark.geometry.attributes.position;for(let j=0;j<a.count;j++){let y=a.getY(j)+dt*6;if(y>32)y=0;a.setY(j,y)}a.needsUpdate=true}});
   for(const c of[...wild]){animCreature(c,t,c.userData.ph);const age=(now-c.userData.born)/400;if(age<1)c.scale.setScalar(6*Math.max(.01,ease(age)));if(c.position.distanceTo(pos)>170)removeWild(c)}spawnWild();
   clouds.forEach((c,i)=>{c.position.x+=dt*(2+i%3);if(c.position.x-pos.x>800)c.position.x=pos.x-800});
-  MC.position.set(pos.x+Math.sin(yaw)*dist*Math.cos(pitch),dist*Math.sin(pitch),pos.z+Math.cos(yaw)*dist*Math.cos(pitch));MC.lookAt(pos.x,6,pos.z);
+  {const k=1-Math.exp(-dt*8),kf=1-Math.exp(-dt*4);yaw+=(yawT-yaw)*k;dist+=(distT-dist)*k;pitch+=(pitchT-pitch)*k;
+   const la=moving?Math.min(18,dist*.08):0;camLook.set(pos.x+Math.sin(av.rotation.y)*la,6,pos.z+Math.cos(av.rotation.y)*la);
+   if(!camT.lengthSq()||camT.distanceToSquared(camLook)>4e4)camT.copy(camLook);camT.lerp(camLook,kf);
+   MC.position.set(camT.x+Math.sin(yaw)*dist*Math.cos(pitch),dist*Math.sin(pitch)+6,camT.z+Math.cos(yaw)*dist*Math.cos(pitch));MC.lookAt(camT)}
   if((nearT-=dt)<0){nearT=.4;drawNear();if(gps)setMode(useGPS);
    const o=nearestSpot();if(o){const dx=o.g.position.x-pos.x,dz=o.g.position.z-pos.z,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
     $('#compass svg').style.transform='rotate('+Math.atan2(dx*rx+dz*rz,dx*fx+dz*fz)+'rad)'}}
@@ -819,7 +833,7 @@ requestAnimationFrame(loop);
 $('#loadMsg').textContent=L('载入芦骨地图…','Loading the Lukut map…');
 const ready0=performance.now();
 fetch('lukut-map.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{buildMap(D);go()}).catch(e=>{console.error(e);$('#loadMsg').textContent=L('地图载入失败，请检查网络后重开','Map failed to load. Check your connection and reload.')});
-function go(){setTimeout(()=>{$('#loading').classList.add('off');setTimeout(()=>$('#loading').style.display='none',500);if(!S.tut)tutorial();else tip(L('点地面走路，拖动转视角，点光柱或精灵开始','Tap the ground to walk, drag to turn, tap a pillar or creature to start'),4200)},Math.max(0,600-(performance.now()-ready0)))}
+function go(){setTimeout(()=>{$('#loading').classList.add('off');setTimeout(()=>$('#loading').style.display='none',500);if(!S.tut)tutorial();else tip(L('点地面走路 · 拖动转视角/调角度 · 双指缩放旋转 · 双击拉近','Tap ground to walk · drag to turn/tilt · pinch to zoom & twist · double-tap to zoom'),4200)},Math.max(0,600-(performance.now()-ready0)))}
 window.__game={openAR,walkTo,SPOTS,pos,openSheet,S,applyLang,get mode(){return mode}};
 }
 </script>
