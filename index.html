@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#12b5c9">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>District Quest AR · 探区寻宝</title>
-<meta name="claude:search" content="A bilingual English-first (with Chinese) location-based mobile AR creature-catching game prototype in the style of walk-around exploration games. A shaded 3D cartoon map with day and night, sky, river and windowed buildings shows your avatar, district landmarks and wandering original outlined creatures; walk close, open the camera view and throw a crystal orb to catch them, level up, then draw A, B or C badges and redeem a full set for a scannable gift voucher.">
+<title>Lukut Quest AR · 卢骨寻宝</title>
+<meta name="claude:search" content="A bilingual English-first (with Chinese) Lukut heritage-town location-based mobile AR creature-catching game prototype in the style of walk-around exploration games. A shaded 3D cartoon map with day and night, sky, river and windowed buildings shows your avatar, Lukut landmarks such as the fort, riverside and old town, with wandering original outlined creatures; walk close, open the camera view and throw a crystal orb to catch them, level up, then draw A, B or C badges and redeem a full set for a scannable gift voucher.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--main:#12b5c9;--deep:#0a6f7d;--hot:#ff3d7f;--sun:#ffd23f;--ok:#2fbf71;--ink:#0f2730;--card:#fff;--glass:#ffffffd9;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
@@ -123,7 +123,7 @@ svg.ic{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke
 #voucher.used .stamp{display:block}
 #staffBtn{position:relative;overflow:hidden;background:var(--ink)}
 #staffBtn span{position:absolute;left:0;top:0;bottom:0;width:0;background:#fff3}
-.dex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dex{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .dex div{background:linear-gradient(#f2f7f8,#e3eef0);border-radius:16px;padding:8px;text-align:center;font-size:13px}
 .dex img{width:100%;aspect-ratio:1;display:block}
 .dex b{display:block;font-size:14px}
@@ -147,7 +147,7 @@ details ol{padding-inline-start:20px;margin:8px 0;font-size:14px}
 </style>
 </head>
 <body>
-<div id="loading"><div class="orbL"></div><h1>District Quest</h1><div class="sub">探区寻宝 AR</div><div class="lb"><span></span></div><div id="loadMsg"></div></div>
+<div id="loading"><div class="orbL"></div><h1>Lukut Quest</h1><div class="sub">卢骨寻宝 AR</div><div class="lb"><span></span></div><div id="loadMsg"></div></div>
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <canvas id="gl"></canvas>
 <div id="vig"></div>
@@ -222,26 +222,32 @@ const RANGE=40;
 const COOLDOWN_H=24;
 const START_ORBS=20;
 const VOUCHER_DAYS=30;
+/* 卢骨 Lukut 版本：地点按客户地区。真实坐标请跟客户确认后填 ANCHOR（古堡约 2.567, 101.822） */
 const SPOTS=[
- {id:'A',name:['老街牌坊','Heritage Arch'],color:'#ff3d7f',e:-110,n:110,guard:'lantern',badge:['灯笼徽章','Lantern Badge'],odds:{A:70,B:15,C:15}},
- {id:'B',name:['河畔公园','Riverside Park'],color:'#12b5c9',e:120,n:78,guard:'fish',badge:['河灯徽章','River Light Badge'],odds:{A:15,B:70,C:15}},
- {id:'C',name:['夜市街','Night Market'],color:'#ffa51f',e:-20,n:-120,guard:'bun',badge:['美食徽章','Street Food Badge'],odds:{A:15,B:15,C:70}}
+ {id:'A',name:['卢骨古堡与博物馆','Lukut Fort & Museum'],color:'#e63946',e:-110,n:110,guard:'tin',badge:['古堡徽章','Fort Badge'],odds:{A:70,B:15,C:15},
+  info:['1847 年 Raja Jumaat 在 Bukit Gajah Mati 山上建了这座古堡，用来守护卢骨的锡矿贸易。','Raja Jumaat built this fort on Bukit Gajah Mati in 1847 to guard Lukut\'s tin trade.']},
+ {id:'B',name:['卢骨河畔','Lukut Riverside'],color:'#12b5c9',e:120,n:78,guard:'fish',badge:['河流徽章','River Badge'],odds:{A:15,B:70,C:15},
+  info:['1800 年代卢骨是锡矿重镇，这条河是矿区的命脉。','In the 1800s Lukut was a tin-mining boom town, and its river was the lifeline of the mines.']},
+ {id:'C',name:['卢骨老街','Lukut Old Town'],color:'#ffa51f',e:-20,n:-120,guard:'swift',badge:['燕窝徽章','Bird\'s Nest Badge'],odds:{A:15,B:15,C:70},
+  info:['燕窝是卢骨的传统产业，镇上到处都能看到燕屋。','Swiftlet bird\'s nest is a traditional Lukut industry.']}
 ];
 const CRE={
- lantern:{name:['灯笼兽','Lanternling'],move:'float',rate:.55,flee:.15},
+ tin:{name:['锡矿精','Tinbit'],move:'hop',rate:.55,flee:.15},
  fish:{name:['河灯鱼','Glowfin'],move:'swim',rate:.45,flee:.25},
+ swift:{name:['燕燕','Swifty'],move:'flap',rate:.45,flee:.3},
  bun:{name:['包子仔','Bao Bao'],move:'hop',rate:.6,flee:.1}
 };
-const GIFT=['免费包车一日游券（示范）','Free day-trip car charter voucher (demo)'];
+const GIFT=['卢骨伴手礼 + 包车一日游券（示范）','Lukut gift hamper + day-trip car charter (demo)'];
 /* ============================================================================ */
 
 const $=s=>document.querySelector(s);
 if(!window.THREE){$('#loadMsg').textContent='3D engine failed to load / 3D 引擎载入失败';throw 0}
 const T=THREE;
 const KEY='arquest.v2';
-const fresh=()=>({bag:{A:0,B:0,C:0},dex:{lantern:0,fish:0,bun:0},played:{},redeemed:null,anchor:null,xp:0,orbs:START_ORBS,tut:false,mute:false,arOff:false,lng:'en'});
+const fresh=()=>({bag:{A:0,B:0,C:0},dex:{tin:0,fish:0,swift:0,bun:0},played:{},redeemed:null,anchor:null,xp:0,orbs:START_ORBS,tut:false,mute:false,arOff:false,lng:'en'});
 let S=fresh();
 try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(S,o);if(typeof o.redeemed==='string')S.redeemed={code:o.redeemed,at:Date.now(),used:false}}catch(e){}
+for(const k in CRE)S.dex[k]=S.dex[k]||0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 /* 语言 */
 const EN=()=>S.lng!=='zh';
@@ -307,6 +313,22 @@ function makeCreature(type){
   eyes(g,.08,.45,.18);blush(g,-.08,.5,.3);
   const m=M(geo('lm',()=>new T.TorusGeometry(.07,.025,6,12,Math.PI)),mat('#5a0f0f'));m.userData.noLine=true;m.rotation.z=Math.PI;m.position.set(0,-.08,.53);g.add(m);
   g.position.y=.9;
+ }else if(type==='tin'){
+  const b=M(geo('tinb',()=>new T.IcosahedronGeometry(.55,1)),mat('#aab6c2'));b.scale.set(1,.9,1);g.add(b);
+  for(const[x,y,z,s]of[[-.25,.48,.05,.15],[.05,.58,-.05,.2],[.3,.44,.05,.12]]){const c=M(geo('tinc',()=>new T.OctahedronGeometry(1,0)),mat('#e0b23a'));c.position.set(x,y,z);c.scale.set(s,s*1.7,s);g.add(c)}
+  for(const x of[-1,1]){const f=M(sph(.13,10,8),mat('#6b7784'));f.position.set(x*.28,-.45,.08);f.scale.y=.6;g.add(f);const a=M(sph(.11,10,8),mat('#aab6c2'));a.position.set(x*.58,-.05,.05);g.add(a)}
+  eyes(g,.06,.46,.19);blush(g,-.1,.49,.32);
+  const m=M(geo('lm',()=>new T.TorusGeometry(.07,.025,6,12,Math.PI)),mat('#3a2a1a'));m.userData.noLine=true;m.rotation.z=Math.PI;m.position.set(0,-.1,.5);g.add(m);
+  g.position.y=.65;
+ }else if(type==='swift'){
+  const b=M(sph(.45),mat('#2b3550'));b.scale.set(1,.95,1.1);g.add(b);
+  const belly=M(sph(.32),mat('#f4efe6'));belly.userData.noLine=true;belly.position.set(0,-.1,.22);belly.scale.set(1,.9,.6);g.add(belly);
+  const beak=M(geo('sbk',()=>new T.ConeGeometry(.07,.18,8)),mat('#ffb020'));beak.rotation.x=Math.PI/2;beak.position.set(0,-.02,.5);g.add(beak);
+  for(const x of[-1,1]){const w=new T.Group();w.position.set(x*.36,.12,-.05);const wm=M(geo('swg',()=>new T.ConeGeometry(.17,.85,4)),mat('#1d2540'));wm.rotation.z=x*Math.PI/2;wm.position.set(x*.3,.05,-.08);wm.scale.set(1,.7,.35);w.rotation.y=-x*.35;w.add(wm);g.add(w);root.userData['wing'+x]=w}
+  for(const x of[-1,1]){const t=M(geo('stl',()=>new T.ConeGeometry(.07,.45,4)),mat('#1d2540'));t.position.set(x*.1,-.05,-.52);t.rotation.x=-Math.PI/2+.3;t.rotation.z=x*.35;g.add(t)}
+  const nest=M(geo('snest',()=>new T.TorusGeometry(.3,.1,8,20)),mat('#f2e6c8'));nest.rotation.x=Math.PI/2;nest.position.y=-.47;g.add(nest);
+  eyes(g,.12,.4,.17,.9);blush(g,-.02,.45,.28);
+  g.position.y=1.1;
  }else if(type==='fish'){
   const b=M(sph(.5),mat('#2bb8d8'));b.scale.set(1,.85,.95);g.add(b);
   const belly=M(sph(.34),mat('#e8fbff'));belly.userData.noLine=true;belly.position.set(0,-.12,.22);belly.scale.set(1,.7,.6);g.add(belly);
@@ -330,6 +352,7 @@ function makeCreature(type){
 function animCreature(c,t,ph=0){const u=c.userData,g=u.body,mv=CRE[u.type].move;
  if(mv==='float'){g.position.y=u.baseY+Math.sin(t*2+ph)*.12;g.rotation.z=Math.sin(t*1.5+ph)*.12}
  else if(mv==='swim'){g.position.y=u.baseY+Math.sin(t*2.4+ph)*.1;g.rotation.y=Math.sin(t*1.2+ph)*.3;if(u['fin1']){u['fin1'].rotation.x=Math.sin(t*8+ph)*.4;u['fin-1'].rotation.x=-Math.sin(t*8+ph)*.4}if(u.flame)u.flame.scale.setScalar(1+Math.sin(t*10+ph)*.2)}
+ else if(mv==='flap'){g.position.y=u.baseY+Math.sin(t*3+ph)*.15;const a=Math.sin(t*14+ph)*.6;if(u['wing1']){u['wing1'].rotation.z=a;u['wing-1'].rotation.z=-a}}
  else{const h=Math.abs(Math.sin(t*3+ph));g.position.y=u.baseY+h*.35;g.scale.set(1+(1-h)*.08,1-(1-h)*.1,1)}}
 
 /* ---------- 地图场景 ---------- */
@@ -464,7 +487,7 @@ const tgtMark=flatM(new T.RingGeometry(2,3,32),'#ff3d7f',1);tgtMark.visible=fals
 /* 野生精灵 */
 const wild=[];const TYPES=Object.keys(CRE);
 const pos=new T.Vector3(0,0,40);
-function spawnWild(){while(wild.length<6){const a=Math.random()*Math.PI*2,d=30+Math.random()*90,c=makeCreature(TYPES[Math.random()*3|0]);
+function spawnWild(){while(wild.length<6){const a=Math.random()*Math.PI*2,d=30+Math.random()*90,c=makeCreature(TYPES[Math.random()*TYPES.length|0]);
  c.position.set(pos.x+Math.cos(a)*d,0,pos.z+Math.sin(a)*d);c.rotation.y=Math.random()*6;c.scale.setScalar(.01);c.userData.kind='wild';c.userData.ph=Math.random()*6;c.userData.born=performance.now();shadowCast(c);MS.add(c);wild.push(c)}}
 function removeWild(c){const i=wild.indexOf(c);if(i>=0)wild.splice(i,1);MS.remove(c)}
 
@@ -618,7 +641,7 @@ async function capture(){
    await tween(600,k=>{foe.position.y=fp.y+k*3;foe.scale.setScalar(Math.max(.001,1-k))});removeWild(foeCtx.wildObj);await sleep(500);closeAR();tip(L(nm+' 逃跑了',nm+' ran away'));return}
   sfx('miss');$('#arHint').textContent=L('逃出来了！再丢一次','It broke free! Try again');foe.position.copy(fp);foe.visible=true;await tween(250,k=>foe.scale.setScalar(Math.max(.001,k)));restOrb();return}
  $('#arHint').textContent=L('抓到了！','Gotcha!');sfx('catch');buzz([30,40,80]);await burst(orb.position.clone());orbState='done';
- const first=!S.dex[foeCtx.type];S.dex[foeCtx.type]++;
+ const first=!S.dex[foeCtx.type];S.dex[foeCtx.type]=(S.dex[foeCtx.type]||0)+1;
  const xp=(foeCtx.spot?300:100)+q[2]+(first?200:0)+(foeCtx.throws===1?50:0),orbs=foeCtx.spot?5:1;
  const tags=`<div class="reward"><span>+${xp} XP</span><span>+${orbs} ${L('探索球','orbs')}</span>${first?'<span class="hl">'+L('新发现！','New!')+'</span>':''}${foeCtx.throws===1?'<span class="hl">'+L('一球命中','First throw')+'</span>':''}</div>`;
  gain(xp,orbs);
@@ -634,7 +657,7 @@ async function burst(at){const parts=[];for(let i=0;i<18;i++){const m=M(geo('bo'
 function draw(o){let r=Math.random()*Object.values(o).reduce((a,b)=>a+b,0);for(const k in o){r-=o[k];if(r<0)return k}return'A'}
 function badgeSVG(s,cls='badge'){return`<svg class="${cls}" viewBox="0 0 100 100"><defs><radialGradient id="g${s.id}" cx=".35" cy=".3"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><path d="M50 4l12 10h16l4 16 12 10-6 16 6 16-12 10-4 14H62L50 96 38 86H22l-4-14-12-10 6-16-6-16 12-10 4-16h16z" fill="${s.color}" stroke="#1d2a38" stroke-width="3"/><circle cx="50" cy="50" r="30" fill="#fff" stroke="#1d2a38" stroke-width="2"/><text x="50" y="62" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="36" fill="${s.color}">${s.id}</text><path d="M50 4l12 10h16l4 16 12 10-6 16 6 16-12 10-4 14H62L50 96 38 86H22l-4-14-12-10 6-16-6-16 12-10 4-16h16z" fill="url(#g${s.id})"/></svg>`}
 function prize(spot,tags){
- modal(`<h2>${L('守护精灵到手！','Guardian caught!')}</h2>${tags}<p>${L('抽奖中…','Drawing your badge…')}</p><div class="caps"><div class="cap"></div><div class="cap"></div><div class="cap"></div></div>`);
+ modal(`<h2>${L('守护精灵到手！','Guardian caught!')}</h2>${tags}<p class="note" style="background:#f2f7f8;border-radius:14px;padding:10px 12px;text-align:start"><b>${L('你知道吗？','Did you know?')}</b> ${N(spot.info)}</p><p>${L('抽奖中…','Drawing your badge…')}</p><div class="caps"><div class="cap"></div><div class="cap"></div><div class="cap"></div></div>`);
  setTimeout(()=>{const id=draw(spot.odds),p=SPOTS.find(x=>x.id===id),dup=S.bag[id]>0;S.bag[id]++;save();sfx('prize');buzz([50,50,120]);
   const all=SPOTS.every(s=>S.bag[s.id]>0)&&!S.redeemed,miss=SPOTS.filter(s=>!S.bag[s.id]).map(s=>s.id).join(L('、',', '));
   modal(`<h2>${L('抽到 '+id+'！','You got '+id+'!')}</h2>${badgeSVG(p)}<p><b>${N(p.badge)}</b>${dup?L('（重复了，可以留着）',' (duplicate, keep it)'):''}${all?'<br><b style="color:#ff3d7f">'+L('A、B、C 集齐了！打开背包兑换礼品','A, B and C complete! Open your bag to redeem')+'</b>':'<br>'+L('还差 ','Still need ')+miss}</p><button id="mok">${all?L('去兑换','Redeem'):L('收下','Collect')}</button>`);
@@ -680,14 +703,14 @@ $('#reset').onclick=()=>{const keep={anchor:S.anchor,mute:S.mute,tut:true,arOff:
 $('#recenter').onclick=()=>{if(!gps){tip(L('拿不到 GPS，地点保持示范位置','No GPS. Spots stay at the demo positions'));return}S.anchor=null;save();location.reload()};
 
 /* 新手教学 */
-function tutorial(){modal(`<h2>${L('欢迎来探区！','Welcome, explorer!')}</h2><div class="tut">
+function tutorial(){modal(`<h2>${L('欢迎来卢骨！','Welcome to Lukut!')}</h2><div class="tut">
  <div><i>1</i><span>${L('走到地图上的<b>光柱</b>，进入白色圆圈。按右下角箭头会带你去最近的地点。','Walk to a <b>light pillar</b> on the map until you are inside the white circle. The arrow at bottom right leads you to the nearest spot.')}</span></div>
  <div><i>2</i><span>${L('点地点或精灵，打开镜头，<b>往上滑</b>丢探索球。彩色圈最小时最容易抓。','Tap a spot or creature, open the camera and <b>swipe up</b> to throw an orb. Hit it when the coloured ring is smallest.')}</span></div>
  <div><i>3</i><span>${L('抓到地点守护精灵就抽 <b>A、B、C</b> 徽章，集齐换 ','Catch a spot guardian to draw an <b>A, B or C</b> badge. Collect all three for a ')}${N(GIFT).replace(/（示范）| \(demo\)/,'')}${L('。','.')}</span></div>
  </div><button id="mok">${L('开始探索','Start exploring')}</button>`);$('#mok').onclick=()=>{S.tut=true;save();hideModal();sfx('tap')}}
 
 /* 语言切换 */
-function applyLang(){document.documentElement.lang=EN()?'en':'zh';document.title=EN()?'District Quest AR':'探区寻宝 AR';$('#loading h1').textContent=EN()?'District Quest':'探区寻宝';$('#loading .sub').textContent=EN()?'探区寻宝 AR':'DISTRICT QUEST';
+function applyLang(){document.documentElement.lang=EN()?'en':'zh';document.title=EN()?'Lukut Quest AR':'卢骨寻宝 AR';$('#loading h1').textContent=EN()?'Lukut Quest':'卢骨寻宝';$('#loading .sub').textContent=EN()?'卢骨寻宝 AR':'LUKUT QUEST';
  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=el.dataset.t.split('|')[EN()?1:0]});
  $('#langBtn').textContent=EN()?'中文':'EN';
  $('#flowList').innerHTML=(EN()?['Walk to a light pillar until you are inside the white circle. The arrow at bottom right leads you to the nearest spot.','Tap the spot and open the camera. The spot guardian appears in the real scene.','Swipe up to throw an orb. Hit it when the coloured ring is smallest for the best chance.','Catching a guardian draws an A, B or C badge. Each spot favours its own badge and can be played once every '+COOLDOWN_H+' hours.','Wild creatures on the way can be caught too, for XP, orbs and your creature log.','Collect A + B + C to get a voucher code. Staff scan it or hold to confirm.']

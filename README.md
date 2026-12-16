@@ -1,6 +1,6 @@
-# District Quest AR (探区寻宝) · prototype
+# Lukut Quest AR (卢骨寻宝) · prototype
 
-Location-based mobile AR exploration game prototype (single `index.html`, three.js).
+Location-based mobile AR exploration game prototype for Lukut, Port Dickson (Negeri Sembilan). Spots: Lukut Fort & Museum, Lukut Riverside, Lukut Old Town (bird's nest) (single `index.html`, three.js).
 
 - 3D map with avatar, landmark spots and wandering original creatures
 - Walk into range → open camera (AR) → swipe to throw an orb and catch
