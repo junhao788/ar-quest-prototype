@@ -106,6 +106,20 @@ svg.ic{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke
 @keyframes shake{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
 .badge{width:132px;height:132px;margin:6px auto;display:block;animation:spin .9s cubic-bezier(.2,1.3,.5,1);filter:drop-shadow(0 8px 10px #0f273044)}
 @keyframes spin{from{transform:rotateY(540deg) scale(.3)}}
+.dex div{cursor:pointer}#modal{z-index:6}
+.dexd{display:grid;gap:6px;text-align:start;margin:8px 0 12px}.dexd div{display:flex;gap:10px;background:#f2f7f8;border-radius:12px;padding:8px 12px;font-size:14px}.dexd div b{flex:none;min-width:84px;color:#4b6a73;font-weight:700}
+.dexno{font:800 14px "Baloo 2";color:#7b9399;margin:-4px 0 4px}
+.quest{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;border:2px solid #e3eef0;border-radius:16px;padding:8px 10px;margin-bottom:8px}
+.quest>i{width:40px;height:40px;border-radius:12px;background:#e8f7fa;display:grid;place-items:center;font-style:normal;font-size:20px}
+.quest b{display:block;font-size:14px}.quest small{display:block;font-size:12px;color:#4b6a73}
+.quest .bar{height:7px;border-radius:9px;background:#e3eef0;margin-top:5px;overflow:hidden}.quest .bar span{display:block;height:100%;background:linear-gradient(90deg,var(--main),#2fbf71);border-radius:9px}
+.quest button{min-height:36px;padding:4px 12px;font-size:13px}.quest.done{opacity:.55}.quest.ready{border-color:#2fbf71;animation:glow 1.2s infinite alternate}
+.qhead{display:flex;justify-content:space-between;align-items:baseline}.qhead small{color:#7b9399;font-size:12px}
+.lb{background:#fff;border:2px solid #e3eef0;border-radius:16px;overflow:hidden}
+.lb div{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 12px;font-size:14px;border-top:1px solid #eef4f5}.lb div:first-child{border-top:0}
+.lb em{font:800 16px "Baloo 2";font-style:normal;color:#7b9399;text-align:center}.lb .t1 em{color:#e0a000}.lb .t2 em{color:#8a9aa5}.lb .t3 em{color:#c27a3a}
+.lb .me{background:#fff1f5;font-weight:800}.lb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lb b{font:800 15px "Baloo 2"}
+.note2{font-size:12px;color:#7b9399;margin:6px 2px 0}
 .portrait{width:150px;height:150px;display:block;margin:0 auto;filter:drop-shadow(0 8px 10px #0f273033)}
 .tut{display:grid;gap:10px;text-align:start;margin:12px 0}
 .tut div{display:flex;gap:12px;align-items:center;background:#f2f7f8;border-radius:16px;padding:10px}
@@ -202,6 +216,8 @@ details ol{padding-inline-start:20px;margin:8px 0;font-size:14px}
   <div class="grab"></div>
   <h2 data-t="背包|Bag"></h2>
   <div class="stats" id="stats"></div>
+  <div class="qhead"><h3 data-t="每日任务|Daily quests"></h3><small id="qreset"></small></div>
+  <div id="quests"></div>
   <h3 data-t="徽章|Badges"></h3>
   <div class="slots" id="slots"></div>
   <div class="redeem"><b data-t="集齐 A + B + C 换领|Collect A + B + C to redeem"></b><div id="giftname"></div>
@@ -216,6 +232,9 @@ details ol{padding-inline-start:20px;margin:8px 0;font-size:14px}
   </div>
   <h3 data-t="图鉴|Creature log"></h3>
   <div class="dex" id="dex"></div>
+  <h3 data-t="本周排行榜|Weekly leaderboard"></h3>
+  <div class="lb" id="lb"></div>
+  <p class="note2" data-t="示范数据：正式版会连接服务器，显示真实玩家。|Demo data: the full version connects to a server with real players."></p>
   <details><summary data-t="玩法流程|How to play"></summary><ol id="flowList"></ol></details>
   <div class="row">
     <button class="ghost" id="recenter" data-t="示范模式：地图放在我身边 / 回到真实位置|Demo here / back to real Lukut"></button>
@@ -250,11 +269,11 @@ const SPOTS=[
   info:['燕窝是芦骨的传统产业，镇上到处都能看到燕屋。','Swiftlet bird\'s nest is a traditional Lukut industry.']}
 ];
 const CRE={
- tin:{name:['锡矿精','Tinbit'],move:'hop',rate:.55,flee:.15},
- fish:{name:['河灯鱼','Glowfin'],move:'swim',rate:.45,flee:.25},
- swift:{name:['燕燕','Swifty'],move:'flap',rate:.45,flee:.3},
- bun:{name:['包子仔','Bao Bao'],move:'hop',rate:.6,flee:.1},
- lantern:{name:['灯笼仔','Lantern Pip'],move:'float',rate:.5,flee:.2}
+ tin:{info:['芦骨曾是锡矿重镇，锡矿精背上长着闪亮的锡矿石。','Lukut was a tin-mining town. Tinbit grows shiny tin ore on its back.'],where:['古堡附近','Around the fort'],name:['锡矿精','Tinbit'],move:'hop',rate:.55,flee:.15},
+ fish:{info:['河灯鱼在芦骨河里发光，晚上像一盏盏漂在水上的河灯。','Glowfin glows in the Lukut River like floating lanterns.'],where:['河边、水边','Riverside and near water'],name:['河灯鱼','Glowfin'],move:'swim',rate:.45,flee:.25},
+ swift:{info:['燕燕住在老街的燕屋，芦骨的燕窝就是它们的家。','Swifty lives in the old-town swiftlet houses that make Lukut bird\'s nest.'],where:['老街，白天','Old town, daytime'],name:['燕燕','Swifty'],move:'flap',rate:.45,flee:.3},
+ bun:{info:['包子仔最爱早餐时间，常在小吃档附近出没。','Bao Bao loves breakfast time near the food stalls.'],where:['到处都有，早上最多','Everywhere, most in the morning'],name:['包子仔','Bao Bao'],move:'hop',rate:.6,flee:.1},
+ lantern:{info:['晚上才醒来的灯笼仔，会照亮老街的小巷。','Lantern Pip wakes up at night and lights the old-town lanes.'],where:['晚上 7 点后，老街最多','After 7 pm, most in the old town'],name:['灯笼仔','Lantern Pip'],move:'float',rate:.5,flee:.2}
 };
 SPOTS.forEach(s=>{s.e=(s.lng-LUKUT.lng)*111320*Math.cos(LUKUT.lat*Math.PI/180);s.n=(s.lat-LUKUT.lat)*111320});
 const GIFT=['芦骨伴手礼 + 包车一日游券（示范）','Lukut gift hamper + day-trip car charter (demo)'];
@@ -264,7 +283,7 @@ const $=s=>document.querySelector(s);
 if(!window.THREE){$('#loadMsg').textContent='3D engine failed to load / 3D 引擎载入失败';throw 0}
 const T=THREE;
 const KEY='arquest.v2';
-const fresh=()=>({bag:{A:0,B:0,C:0},dex:{tin:0,fish:0,swift:0,bun:0},played:{},redeemed:null,anchor:null,xp:0,orbs:START_ORBS,tut:false,mute:false,arOff:false,lng:'en'});
+const fresh=()=>({bag:{A:0,B:0,C:0},dex:{tin:0,fish:0,swift:0,bun:0,lantern:0},played:{},redeemed:null,anchor:null,xp:0,orbs:START_ORBS,tut:false,mute:false,arOff:false,lng:'en'});
 let S=fresh();
 try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(S,o);if(typeof o.redeemed==='string')S.redeemed={code:o.redeemed,at:Date.now(),used:false}}catch(e){}
 for(const k in CRE)S.dex[k]=S.dex[k]||0;
@@ -713,7 +732,7 @@ $('#compass').onclick=()=>{sfx('tap');const o=nearestSpot();if(!o)return tip(L('
  const d=Math.round(dist2(o.g));{let a=Math.atan2(-(o.g.position.x-pos.x),-(o.g.position.z-pos.z));a=yawT+Math.atan2(Math.sin(a-yawT),Math.cos(a-yawT));yawT=a}
  routeToSpot(o);if(route&&route.path)tip(L('导航到 '+N(o.s.name)+'，沿着路线走','Route to '+N(o.s.name)+'. Follow the path'))};
 function drawChips(){$('#chips').innerHTML=SPOTS.map(s=>`<span class="chip ${S.bag[s.id]?'got':''}" style="--c:${s.color}">${s.id}${S.bag[s.id]?'×'+S.bag[s.id]:''}</span>`).join('');
- $('#bagDot').classList.toggle('on',SPOTS.every(s=>S.bag[s.id]>0)&&!S.redeemed)}
+ let qr=false;try{qr=qReady()}catch(e){}$('#bagDot').classList.toggle('on',SPOTS.every(s=>S.bag[s.id]>0)&&!S.redeemed||qr)}
 
 /* ---------- AR 场景 ---------- */
 const AS=new T.Scene();AS.add(new T.HemisphereLight('#ffffff',NIGHT?'#334':'#88aa77',NIGHT?.6:.75));const al=new T.DirectionalLight(NIGHT?'#c8d2ff':'#fff6e0',.65);al.position.set(2,5,3);AS.add(al);
@@ -809,7 +828,8 @@ async function capture(){
   sfx('miss');$('#arHint').textContent=L('逃出来了！再丢一次','It broke free! Try again');foe.position.copy(fp);foe.visible=true;await tween(250,k=>foe.scale.setScalar(Math.max(.001,k)));restOrb();return}
  $('#arHint').textContent=L('抓到了！','Gotcha!');sfx('catch');buzz([30,40,80]);await burst(orb.position.clone());orbState='done';
  const first=!S.dex[foeCtx.type];S.dex[foeCtx.type]=(S.dex[foeCtx.type]||0)+1;
- const gold=!!(foeCtx.wildObj&&foeCtx.wildObj.userData.shiny);if(gold){S.ev=foeCtx.wildObj.userData.ev;S.gold=(S.gold||0)+1}
+ const gold=!!(foeCtx.wildObj&&foeCtx.wildObj.userData.shiny);if(gold){S.ev=foeCtx.wildObj.userData.ev;S.gold=(S.gold||0)+1;S.goldDex=S.goldDex||{};S.goldDex[foeCtx.type]=(S.goldDex[foeCtx.type]||0)+1}
+ qProg(foeCtx.spot?'spot':'catch');qProg('type',1,foeCtx.type);if(q[2])qProg('great');if(gold)qProg('gold');
  const xp=((foeCtx.spot?300:100)+q[2]+(first?200:0)+(foeCtx.throws===1?50:0))*(gold?3:1),orbs=foeCtx.spot?5:gold?6:1;
  const tags=`<div class="reward"><span>+${xp} XP</span><span>+${orbs} ${L('探索球','orbs')}</span>${first?'<span class="hl">'+L('新发现！','New!')+'</span>':''}${foeCtx.throws===1?'<span class="hl">'+L('一球命中','First throw')+'</span>':''}${gold?'<span class="hl">'+L('活动 3 倍！','Event 3×!')+'</span>':''}</div>`;
  gain(xp,orbs);
@@ -850,9 +870,35 @@ function openSheet(){sfx('tap');
  $('#giftname').textContent=N(GIFT);const all=SPOTS.every(s=>S.bag[s.id]>0);
  $('#redeemBtn').disabled=!all&&!S.redeemed;$('#redeemBtn').textContent=S.redeemed?L('已兑换 · 兑换码在下面','Redeemed · voucher below'):all?L('兑换礼品（会用掉 A、B、C 各一个）','Redeem (uses one A, B and C)'):L('还差 ','Still need ')+SPOTS.filter(s=>!S.bag[s.id]).map(s=>s.id).join(L('、',', '));
  if(S.redeemed)showVoucher();else $('#voucher').classList.remove('on');
- $('#dex').innerHTML=TYPES.map(t=>`<div><img src="${portrait(t)}" alt="" style="${S.dex[t]?'':'filter:brightness(0) opacity(.25)'}"><b>${S.dex[t]?N(CRE[t].name):'？？？'}</b>×${S.dex[t]}</div>`).join('');
+ $('#dex').innerHTML=TYPES.map(t=>`<div data-t2="${t}"><img src="${portrait(t)}" alt="" style="${S.dex[t]?'':'filter:brightness(0) opacity(.25)'}"><b>${S.dex[t]?N(CRE[t].name):'？？？'}</b>×${S.dex[t]}</div>`).join('');
+ drawQuests();drawLB();
  $('#sheet').classList.add('on');
 }
+$('#dex').onclick=e=>{const d=e.target.closest('[data-t2]');if(!d)return;sfx('tap');const t=d.dataset.t2,c=CRE[t],got=S.dex[t]>0,gd=(S.goldDex||{})[t]||0;
+ modal(`<div class="dexno">No.${String(TYPES.indexOf(t)+1).padStart(3,'0')}</div><h2>${got?N(c.name):'？？？'}</h2><img class="portrait" src="${portrait(t)}" alt="" style="${got?'':'filter:brightness(0) opacity(.25)'}">
+  <p>${got?N(c.info):L('还没抓到。去下面的地方找找看！','Not caught yet. Try looking here!')}</p>
+  <div class="dexd"><div><b>${L('出没地点','Found')}</b>${N(c.where)}</div><div><b>${L('已抓到','Caught')}</b>${S.dex[t]}</div><div><b>${L('金色','Golden')}</b>${gd}</div></div>
+  <button id="mok">${L('关闭','Close')}</button>`);$('#mok').onclick=hideModal};
+/* ---------- 每日任务 ---------- */
+const QDEF={catch:{ic:'🎯',t:n=>L('抓 '+n+' 只野生精灵','Catch '+n+' wild creatures'),g:[3,5]},spot:{ic:'📍',t:n=>L('完成 '+n+' 个地点挑战','Complete '+n+' spot challenge'),g:[1]},
+ great:{ic:'✨',t:n=>L('丢出 '+n+' 次「很好」或「太棒了」','Land '+n+' Great or Excellent throws'),g:[2,3]},walk:{ic:'👟',t:n=>L('走 '+n+' 米','Walk '+n+' m'),g:[300,500]},
+ gold:{ic:'⚡',t:n=>L('抓到 '+n+' 只金色精灵','Catch '+n+' golden creature'),g:[1]},type:{ic:'🔎',t:(n,x)=>L('抓 '+n+' 只'+N(CRE[x].name),'Catch '+n+' '+N(CRE[x].name)),g:[1,2]}};
+const dayKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function quests(){const k=dayKey();if(!S.q||S.q.day!==k){const r=rng([...k].reduce((a,c)=>a*31+c.charCodeAt(0)|0,9)),keys=Object.keys(QDEF),pick=[];
+  while(pick.length<3){const q=keys[r()*keys.length|0];if(!pick.includes(q))pick.push(q)}
+  S.q={day:k,list:pick.map(id=>{const g=QDEF[id].g;return{id,goal:g[r()*g.length|0],x:id==='type'?['tin','fish','swift','bun'][r()*4|0]:null,p:0,c:false}})};save()}return S.q.list}
+function qProg(id,n=1,x){quests().forEach(q=>{if(q.id!==id||q.c||q.p>=q.goal||(q.x&&q.x!==x))return;q.p=Math.min(q.goal,q.p+n);if(q.p>=q.goal){sfx('prize');tip(L('每日任务完成：','Daily quest done: ')+QDEF[q.id].t(q.goal,q.x)+L('，去背包领奖',' · claim it in your bag'),3200)}});save();drawChips()}
+const qReady=()=>quests().some(q=>q.p>=q.goal&&!q.c);
+function drawQuests(){const list=quests(),now=new Date(),mid=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),h=Math.ceil((mid-now)/36e5);
+ $('#qreset').textContent=L(h+' 小时后刷新','Resets in '+h+' h');
+ $('#quests').innerHTML=list.map((q,i)=>{const d=QDEF[q.id],ok=q.p>=q.goal;return`<div class="quest ${q.c?'done':ok?'ready':''}"><i>${d.ic}</i><div><b>${d.t(q.goal,q.x)}</b><small>${Math.floor(q.p)}/${q.goal} · +150 XP · +3 ${L('探索球','orbs')}</small><div class="bar"><span style="width:${q.p/q.goal*100}%"></span></div></div>${q.c?'✓':`<button data-q="${i}" ${ok?'':'disabled'}>${L('领取','Claim')}</button>`}</div>`}).join('')}
+$('#quests').onclick=e=>{const b=e.target.closest('button[data-q]');if(!b)return;const q=quests()[+b.dataset.q];if(!q||q.c||q.p<q.goal)return;q.c=true;save();gain(150,3);sfx('prize');buzz([30,30,60]);popText('+150 XP');drawQuests();drawChips();
+ if(quests().every(x=>x.c))setTimeout(()=>{gain(300,10);tip(L('今天 3 个任务全部完成！额外 +300 XP、+10 探索球','All 3 quests done! Bonus +300 XP, +10 orbs'),3600)},600)};
+/* ---------- 排行榜（示范数据） ---------- */
+function drawLB(){const wk=Math.floor((Date.now()/864e5+3)/7),r=rng(wk*131+7),names=['Aiman','Mei Ling','Kumar','Siti Nur','Wei Jie','Farah','Ravi','Hui Min','Daniel','Nurul'];
+ const rows=names.map((n,i)=>({n,xp:Math.round(600+r()*5200)}));rows.push({n:L('你','You'),xp:S.xp,me:1});rows.sort((a,b)=>b.xp-a.xp);
+ const mi=rows.findIndex(o=>o.me),show=rows.slice(0,5);if(mi>=5)show.push(rows[mi]);
+ $('#lb').innerHTML=show.map(o=>{const k=rows.indexOf(o)+1;return`<div class="t${k} ${o.me?'me':''}"><em>${k<4?['🥇','🥈','🥉'][k-1]:k}</em><span>${o.n}</span><b>${o.xp.toLocaleString()} XP</b></div>`}).join('')}
 function showVoucher(){const v=S.redeemed,exp=new Date(v.at+VOUCHER_DAYS*864e5);$('#vcode').textContent=v.code;
  $('#vmeta').textContent=N(GIFT)+' · '+L('有效到 ','Valid until ')+exp.getFullYear()+'/'+(exp.getMonth()+1)+'/'+exp.getDate();
  let h='',n=21;
@@ -889,7 +935,7 @@ $('#langBtn').onclick=()=>{S.lng=EN()?'zh':'en';save();sfx('tap');applyLang()};
 /* ---------- 主循环 ---------- */
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);MC.aspect=AC.aspect=w/h;MC.updateProjectionMatrix();AC.updateProjectionMatrix()}
 addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,300));resize();
-let last=performance.now(),nearT=0,walkPh=0,running=true;const tmp=new T.Vector3(),fwd=new T.Vector3();
+let last=performance.now(),nearT=0,walkPh=0,walkAcc=0,running=true;const tmp=new T.Vector3(),fwd=new T.Vector3();
 document.addEventListener('visibilitychange',()=>{if(document.hidden){running=false;if(stream){stopCam()}}else{running=true;last=performance.now();requestAnimationFrame(loop);if(mode==='ar'&&!S.arOff)startCam().then(v=>{camLive=v;bg()})}});
 function loop(now){if(!running)return;const dt=Math.min(.05,Math.max(0,(now-last)/1000)),t=now/1000;last=now;
  if(mode==='map'){
@@ -898,6 +944,7 @@ function loop(now){if(!running)return;const dt=Math.min(.05,Math.max(0,(now-last
   if(useGPS&&gpsPos){tmp.copy(gpsPos).sub(pos);const L2=tmp.length();if(L2>.5){av.rotation.y=Math.atan2(tmp.x,tmp.z)}moving=L2>1.5;pos.lerp(gpsPos,Math.min(1,dt*2));target=null;tgtMark.visible=false;
    accRing.visible=gpsAcc>8;accRing.position.set(pos.x,.12,pos.z);accRing.scale.setScalar(Math.min(gpsAcc,100))}
   else if(target){accRing.visible=false;tmp.copy(target).sub(pos);const L2=tmp.length();if(L2<.8){target=null;tgtMark.visible=false;nextWalk()}else{av.rotation.y=Math.atan2(tmp.x,tmp.z);pos.addScaledVector(tmp.normalize(),Math.min(L2,22*dt));moving=true}}
+  if(moving){const st=Math.hypot(pos.x-(loop.px??pos.x),pos.z-(loop.pz??pos.z));if(st<20)walkAcc+=st}loop.px=pos.x;loop.pz=pos.z;if(walkAcc>=25){qProg('walk',walkAcc);walkAcc=0}
   walkPh+=dt*(moving?10:0);const sw=moving?Math.sin(walkPh)*.7:0;legs[0].rotation.x=sw;legs[1].rotation.x=-sw;arms[0].rotation.x=-sw;arms[1].rotation.x=sw;
   av.position.set(pos.x,moving?Math.abs(Math.sin(walkPh))*.4:Math.sin(t*2)*.1,pos.z);
   [rangeRing,rangeFill,sweep].forEach(m=>m.position.set(pos.x,m===rangeRing?.1:.08,pos.z));sweep.rotation.z=-t*1.2;
