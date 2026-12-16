@@ -51,6 +51,9 @@ svg.ic{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke
 #radar img{width:38px;height:38px;flex:none}
 #radar button.gold{box-shadow:0 0 0 2px #ffd23f,0 6px 20px #0f273033}#radar button.gold img{filter:sepia(.9) saturate(2.6) hue-rotate(-8deg) brightness(1.05)}
 #radar button.in{background:var(--ok);color:#fff;animation:glow 1.2s ease-in-out infinite alternate}
+#routeBar{display:none;border-radius:99px;min-height:40px;padding:3px 4px 3px 12px;font-size:13px;color:#fff;align-items:center;gap:8px;background:var(--c,#0f2730);box-shadow:0 6px 20px #0f273055;white-space:nowrap;max-width:100%}
+#routeBar.on{display:flex}#routeBar b{font-weight:800}#routeBar svg{width:18px;height:18px;flex:none}#routeBar i{font-style:normal;opacity:.85}
+#routeBar button{width:32px;height:32px;min-height:0;border-radius:50%;background:#ffffff33;color:#fff;font-size:16px;padding:0;flex:none}
 #near{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:4px;scrollbar-width:none}
 #near::-webkit-scrollbar{display:none}
 #near button{flex:none;color:var(--ink);font-size:13px;min-height:44px;padding:4px 12px 4px 8px;white-space:nowrap;display:flex;align-items:center;gap:6px}
@@ -175,6 +178,7 @@ details ol{padding-inline-start:20px;margin:8px 0;font-size:14px}
 </div>
 <div class="hud" id="radar"></div>
 <div class="hud" id="bottom">
+  <div id="routeBar"></div>
   <button id="evBar"></button>
   <div id="near"></div>
   <div class="dock">
@@ -586,7 +590,7 @@ $('#evBar').onclick=()=>{if(!ev)return;sfx('tap');const nm=N(CRE[ev.type].name);
  if(S.ev===ev.id)return tip(L('这一场已完成，每 20 分钟有新的金色精灵','Cleared! A new golden creature appears every 20 min'));
  yawT=yawT+Math.atan2(Math.sin(Math.atan2(-(ev.x-pos.x),-(ev.z-pos.z))-yawT),Math.cos(Math.atan2(-(ev.x-pos.x),-(ev.z-pos.z))-yawT));
  tip(L('限时活动：抓到金色'+nm+'得 3 倍经验 + 5 颗探索球','Event: catch the Golden '+nm+' for 3× XP + 5 orbs'),3600);
- if(!useGPS&&evCre)walkTo(evCre.position.clone().add(new T.Vector3(0,0,6)))};
+ if(evCre){const id=ev.id;startRoute({name:L('金色','Golden ')+nm,color:'#e0a000',r:EV_R-6,get:()=>ev&&ev.id===id&&evCre?evCre.position.clone().add(new T.Vector3(0,0,6)):null})}};
 /* 附近雷达 */
 var radarKey='',radarList=[];
 function drawRadar(){const list=[...wild,...(evCre?[evCre]:[])].map(c=>({c,d:dist2(c)})).sort((a,b)=>a.d-b.d).slice(0,3);
@@ -594,6 +598,52 @@ function drawRadar(){const list=[...wild,...(evCre?[evCre]:[])].map(c=>({c,d:dis
  $('#radar').innerHTML=list.length?`<span class="hd"><i></i>${L('附近','NEARBY')}</span>`+list.map((o,i)=>{const inn=o.d<=RANGE;return`<button class="glass${o.c.userData.shiny?' gold':''}${inn?' in':''}" data-i="${i}"><img src="${portrait(o.c.userData.type)}" alt="">${inn?L('抓！','GO!'):Math.round(o.d)+'m'}</button>`}).join(''):''}
 $('#radar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=radarList[+b.dataset.i];if(!c||!c.parent)return;sfx('tap');const d=dist2(c),nm=(c.userData.shiny?L('金色','Golden '):'')+N(CRE[c.userData.type].name);
  if(d<=RANGE)return openAR(c.userData.type,null,c);if(useGPS)return tip(L(nm+' 在 '+Math.round(d)+' 米外',nm+' is '+Math.round(d)+' m away'));walkTo(c.position.clone().add(new T.Vector3(0,0,5)));tip(L('走去 ','Walking to ')+nm)};
+/* ---------- 路线导航：真实道路路网 + A* ---------- */
+const RG={n:[],adj:[],idx:new Map(),grid:{},comp:[],main:0};
+function buildGraph(D){const nid=(x,y)=>{const k=Math.round(x/3)+','+Math.round(y/3);let i=RG.idx.get(k);
+  if(i===undefined){i=RG.n.length;RG.n.push([x,y]);RG.adj.push([]);RG.idx.set(k,i);const g=Math.floor(x/50)+','+Math.floor(y/50);(RG.grid[g]=RG.grid[g]||[]).push(i)}return i};
+ const link=(a,b)=>{if(a===b||RG.adj[a].some(e=>e[0]===b))return;const d=Math.hypot(RG.n[a][0]-RG.n[b][0],RG.n[a][1]-RG.n[b][1]);RG.adj[a].push([b,d]);RG.adj[b].push([a,d])};
+ D.roads.forEach(r=>{const p=r.p;let prev=-1;for(let j=0;j<p.length;j+=2){const i=nid(p[j],p[j+1]);if(prev>=0)link(prev,i);prev=i}});
+ RG.n.forEach((q,i)=>{if(RG.adj[i].length!==1)return;let b=-1,bd=10;near(q[0],q[1],1).forEach(j=>{if(j===i||RG.adj[i].some(e=>e[0]===j))return;const d=Math.hypot(RG.n[j][0]-q[0],RG.n[j][1]-q[1]);if(d<bd){bd=d;b=j}});if(b>=0)link(i,b)});
+ const size=[];RG.comp=new Array(RG.n.length).fill(-1);
+ for(let i=0;i<RG.n.length;i++){if(RG.comp[i]>=0)continue;const c=size.length;let k=0;const st=[i];RG.comp[i]=c;while(st.length){const u=st.pop();k++;for(const[v]of RG.adj[u])if(RG.comp[v]<0){RG.comp[v]=c;st.push(v)}}size.push(k)}
+ RG.main=size.indexOf(Math.max(...size))}
+function near(x,y,r){const gx=Math.floor(x/50),gy=Math.floor(y/50),out=[];for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const l=RG.grid[(gx+i)+','+(gy+j)];if(l)out.push(...l)}return out}
+function nearestNode(x,y){for(let r=1;r<=6;r++){let b=-1,bd=1e9;near(x,y,r).forEach(i=>{if(RG.comp[i]!==RG.main)return;const d=Math.hypot(RG.n[i][0]-x,RG.n[i][1]-y);if(d<bd){bd=d;b=i}});if(b>=0)return b}return-1}
+function astar(a,b){const N=RG.n,g=new Float64Array(N.length).fill(Infinity),from=new Int32Array(N.length).fill(-1),h=i=>Math.hypot(N[i][0]-N[b][0],N[i][1]-N[b][1]);
+ const heap=[[h(a),a]];g[a]=0;const push=e=>{heap.push(e);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+ const pop=()=>{const top=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a2=2*i+1,b2=a2+1;let m=i;if(a2<heap.length&&heap[a2][0]<heap[m][0])m=a2;if(b2<heap.length&&heap[b2][0]<heap[m][0])m=b2;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top};
+ while(heap.length){const[f,u]=pop();if(u===b)break;if(f-h(u)>g[u]+1e-6)continue;for(const[v,d]of RG.adj[u]){const nd=g[u]+d;if(nd<g[v]){g[v]=nd;from[v]=u;push([nd+h(v),v])}}}
+ if(a!==b&&from[b]<0)return null;const path=[];for(let u=b;u>=0;u=from[u])path.push(N[u]);return path.reverse()}
+function findRoute(fx,fz,tx,tz){const pts=[[fx,fz]];if(RG.n.length){const a=nearestNode(fx,-fz),b=nearestNode(tx,-tz);
+  if(a>=0&&b>=0){const p=astar(a,b);if(p)p.forEach(q=>pts.push([q[0],-q[1]]))}}
+ pts.push([tx,tz]);
+ for(let i=1;i<pts.length-1;i++){const[a,b,c]=[pts[i-1],pts[i],pts[i+1]];if(Math.hypot(b[0]-a[0],b[1]-a[1])+Math.hypot(c[0]-b[0],c[1]-b[1])-Math.hypot(c[0]-a[0],c[1]-a[1])<.5){pts.splice(i,1);i--}}
+ let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return{pts,len}}
+const arrowTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,32);x.fillStyle='#0007';
+ x.beginPath();x.moveTo(18,6);x.lineTo(34,16);x.lineTo(18,26);x.lineTo(24,16);x.closePath();x.fill();const t=new T.CanvasTexture(c);t.wrapS=T.RepeatWrapping;return t})();
+const routeMat=new T.MeshBasicMaterial({map:arrowTex,color:'#ff3d7f',transparent:true,opacity:.92,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,side:T.DoubleSide});
+const routeEdge=new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});
+let routeMesh=null,routeEdgeMesh=null;var route=null,walkQ=[];
+function stripGeo(pts,w,y){const P=[],U=[],I=[];let u=0;for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+  if(i)u+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);P.push(pts[i][0]-dz*w/2,y,pts[i][1]+dx*w/2,pts[i][0]+dz*w/2,y,pts[i][1]-dx*w/2);U.push(u/(w*2),0,u/(w*2),1);
+  if(i)I.push(2*i-2,2*i-1,2*i,2*i-1,2*i+1,2*i)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);return g}
+function drawRoute(){if(routeMesh){MS.remove(routeMesh,routeEdgeMesh);routeMesh.geometry.dispose();routeEdgeMesh.geometry.dispose();routeMesh=null}
+ if(!route||!route.path)return;const pts=route.path.pts;if(pts.length<2)return;
+ routeMesh=new T.Mesh(stripGeo(pts,4.5,.55),routeMat);routeEdgeMesh=new T.Mesh(stripGeo(pts,6.5,.5),routeEdge);routeMesh.renderOrder=6;routeEdgeMesh.renderOrder=5;
+ routeMesh.raycast=routeEdgeMesh.raycast=()=>{};routeMat.color.set(route.color);MS.add(routeEdgeMesh,routeMesh)}
+function startRoute(r){route=Object.assign({t:0},r);updateRoute(true);if(!route)return;if(!useGPS){walkQ=route.path.pts.slice(1).map(q=>new T.Vector3(q[0],0,q[1]));target=null;nextWalk()}sfx('tap')}
+function nextWalk(){if(walkQ.length){target=walkQ.shift();const l=walkQ.length?walkQ[walkQ.length-1]:target;tgtMark.position.set(l.x,.2,l.z);tgtMark.visible=true}}
+function stopRoute(){route=null;walkQ=[];drawRoute();drawRouteBar()}
+function updateRoute(force){if(!route)return;const tp=route.get();if(!tp){stopRoute();return}
+ const d=Math.hypot(tp.x-pos.x,tp.z-pos.z);if(d<=route.r){const nm=route.name;stopRoute();tip(L('到了！'+nm,'You have arrived: '+nm));buzz(30);return}
+ if(force||!route.path||performance.now()-route.t>2500){route.t=performance.now();route.path=findRoute(pos.x,pos.z,tp.x,tp.z);drawRoute()}
+ drawRouteBar()}
+function drawRouteBar(){const b=$('#routeBar');if(!route||!route.path){b.className='';return}const m=Math.round(route.path.len),min=Math.max(1,Math.round(m/80));
+ b.className='on';b.style.setProperty('--c',route.color);b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9a4 4 0 014-4h9"/><path d="M14 1l4 4-4 4"/></svg><span><b>${route.name}</b> · ${m} m · <i>${L('步行约 '+min+' 分钟','~'+min+' min walk')}</i></span><button id="routeX" aria-label="Stop">✕</button>`;
+ $('#routeX').onclick=e=>{e.stopPropagation();sfx('tap');if(!useGPS){target=null;tgtMark.visible=false}stopRoute()}}
+function routeToSpot(o){startRoute({name:N(o.s.name),color:o.s.color,r:RANGE-4,get:()=>o.g.position.clone().add(new T.Vector3(0,0,14))})}
 function removeWild(c){const i=wild.indexOf(c);if(i>=0)wild.splice(i,1);MS.remove(c)}
 
 /* ---------- 等级 ---------- */
@@ -634,7 +684,7 @@ cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return
  p.x=e.clientX;p.y=e.clientY;if(mode==='ar')arMove(e)});
 const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
  if(mode==='map'&&drag<10&&ptrs.size===0){yawV=0;const n=performance.now(),xy=[e.clientX,e.clientY];
-  if(n-lastTap<320&&lastTapXY&&Math.hypot(xy[0]-lastTapXY[0],xy[1]-lastTapXY[1])<40){lastTap=0;distT=distT>130?75:200;pitchT=distT<130?.6:.78;if(!useGPS){target=null;tgtMark.visible=false}sfx('tap');return}
+  if(n-lastTap<320&&lastTapXY&&Math.hypot(xy[0]-lastTapXY[0],xy[1]-lastTapXY[1])<40){lastTap=0;distT=distT>130?75:200;pitchT=distT<130?.6:.78;if(!useGPS){target=null;walkQ=[];tgtMark.visible=false}sfx('tap');return}
   lastTap=n;lastTapXY=xy;mapTap(e)}else if(mode==='ar')arUp(e)};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);swipe=null});
 cv.addEventListener('wheel',e=>{if(mode==='map')distT=clampD(distT*(1+e.deltaY*.001))},{passive:true});
@@ -650,7 +700,7 @@ function mapTap(e){
  const g=ray.intersectObject(ground)[0];
  if(g){if(useGPS){tip(L('真实 GPS 模式：请真的走过去，或点右上角切换模拟','Real GPS mode: walk there, or switch to simulated at top right'));return}walkTo(g.point)}
 }
-function walkTo(p){target=new T.Vector3(p.x,0,p.z);tgtMark.position.set(p.x,.2,p.z);tgtMark.visible=true}
+function walkTo(p){walkQ=[];if(route)stopRoute();target=new T.Vector3(p.x,0,p.z);tgtMark.position.set(p.x,.2,p.z);tgtMark.visible=true}
 function nearestSpot(){let best=null,bd=1e9;spotObjs.forEach(o=>{if(!ready(o.s))return;const d=dist2(o.g);if(d<bd){bd=d;best=o}});return best}
 function drawNear(){
  $('#near').innerHTML=SPOTS.map((s,i)=>{const d=Math.round(dist2(spotObjs[i].g)),inn=d<=RANGE+8,r=ready(s);
@@ -658,10 +708,10 @@ function drawNear(){
 }
 $('#near').onclick=e=>{const b=e.target.closest('button');if(!b)return;sfx('tap');const o=spotObjs[+b.dataset.i];const d=dist2(o.g);
  if(!ready(o.s))return tip(L(N(o.s.name)+' 已完成，'+coolLeft(o.s)+'可以再玩',N(o.s.name)+' done. Play again '+coolLeft(o.s)));if(d<=RANGE+8)return openAR(o.s.guard,o.s);
- if(useGPS)return tip(L('请走到 '+N(o.s.name)+'（还有 '+Math.round(d)+' 米）','Walk to '+N(o.s.name)+' ('+Math.round(d)+' m left)'));walkTo(o.g.position.clone().add(new T.Vector3(0,0,14)))};
+ routeToSpot(o);tip(L('导航到 '+N(o.s.name)+'，沿着路线走','Route to '+N(o.s.name)+'. Follow the path'))};
 $('#compass').onclick=()=>{sfx('tap');const o=nearestSpot();if(!o)return tip(L('今天三个地点都完成了！打开背包看看','All spots done today! Check your bag'));
  const d=Math.round(dist2(o.g));{let a=Math.atan2(-(o.g.position.x-pos.x),-(o.g.position.z-pos.z));a=yawT+Math.atan2(Math.sin(a-yawT),Math.cos(a-yawT));yawT=a}
- if(useGPS)tip(L('最近：'+N(o.s.name)+'，'+d+' 米，箭头方向走','Nearest: '+N(o.s.name)+', '+d+' m. Follow the arrow'));else{walkTo(o.g.position.clone().add(new T.Vector3(0,0,14)));tip(L('走去 ','Walking to ')+N(o.s.name))}};
+ routeToSpot(o);if(route&&route.path)tip(L('导航到 '+N(o.s.name)+'，沿着路线走','Route to '+N(o.s.name)+'. Follow the path'))};
 function drawChips(){$('#chips').innerHTML=SPOTS.map(s=>`<span class="chip ${S.bag[s.id]?'got':''}" style="--c:${s.color}">${s.id}${S.bag[s.id]?'×'+S.bag[s.id]:''}</span>`).join('');
  $('#bagDot').classList.toggle('on',SPOTS.every(s=>S.bag[s.id]>0)&&!S.redeemed)}
 
@@ -833,7 +883,7 @@ function applyLang(){document.documentElement.lang=EN()?'en':'zh';document.title
  $('#langBtn').textContent=EN()?'中文':'EN';
  $('#flowList').innerHTML=(EN()?['Walk to a light pillar until you are inside the white circle. The arrow at bottom right leads you to the nearest spot.','Tap the spot and open the camera. The spot guardian appears in the real scene.','Swipe up to throw an orb. Hit it when the coloured ring is smallest for the best chance.','Catching a guardian draws an A, B or C badge. Each spot favours its own badge and can be played once every '+COOLDOWN_H+' hours.','Wild creatures on the way can be caught too, for XP, orbs and your creature log.','Collect A + B + C to get a voucher code. Staff scan it or hold to confirm.']
   :['走到地图上的光柱附近，进入白色圆圈范围。按右下角箭头会带你去最近的地点。','点地点，开镜头。地点守护精灵出现在真实画面里。','往上滑丢探索球，彩色圈缩到最小时命中，最容易抓到。','抓到地点守护精灵就抽奖：A、B 或 C 徽章，在哪个地点抽，那个地点的徽章机率最高。每个地点每 '+COOLDOWN_H+' 小时可以玩一次。','路上的野生精灵也可以抓，收进图鉴、加经验和探索球。','集齐 A + B + C 生成兑换码，柜台扫码或长按核销。']).map(x=>'<li>'+x+'</li>').join('');
- drawLabels();drawNear();drawLv();radarKey='';drawRadar();drawEv();setMode(useGPS);drawArTop();if(mode==='ar')bg();if($('#sheet').classList.contains('on'))openSheet()}
+ drawLabels();drawNear();drawLv();radarKey='';drawRadar();drawEv();drawRouteBar();setMode(useGPS);drawArTop();if(mode==='ar')bg();if($('#sheet').classList.contains('on'))openSheet()}
 $('#langBtn').onclick=()=>{S.lng=EN()?'zh':'en';save();sfx('tap');applyLang()};
 
 /* ---------- 主循环 ---------- */
@@ -847,14 +897,14 @@ function loop(now){if(!running)return;const dt=Math.min(.05,Math.max(0,(now-last
   if(!ptrs.size&&Math.abs(yawV)>.0005){yawT+=yawV;yawV*=.92}
   if(useGPS&&gpsPos){tmp.copy(gpsPos).sub(pos);const L2=tmp.length();if(L2>.5){av.rotation.y=Math.atan2(tmp.x,tmp.z)}moving=L2>1.5;pos.lerp(gpsPos,Math.min(1,dt*2));target=null;tgtMark.visible=false;
    accRing.visible=gpsAcc>8;accRing.position.set(pos.x,.12,pos.z);accRing.scale.setScalar(Math.min(gpsAcc,100))}
-  else if(target){accRing.visible=false;tmp.copy(target).sub(pos);const L2=tmp.length();if(L2<.8){target=null;tgtMark.visible=false}else{av.rotation.y=Math.atan2(tmp.x,tmp.z);pos.addScaledVector(tmp.normalize(),Math.min(L2,22*dt));moving=true}}
+  else if(target){accRing.visible=false;tmp.copy(target).sub(pos);const L2=tmp.length();if(L2<.8){target=null;tgtMark.visible=false;nextWalk()}else{av.rotation.y=Math.atan2(tmp.x,tmp.z);pos.addScaledVector(tmp.normalize(),Math.min(L2,22*dt));moving=true}}
   walkPh+=dt*(moving?10:0);const sw=moving?Math.sin(walkPh)*.7:0;legs[0].rotation.x=sw;legs[1].rotation.x=-sw;arms[0].rotation.x=-sw;arms[1].rotation.x=sw;
   av.position.set(pos.x,moving?Math.abs(Math.sin(walkPh))*.4:Math.sin(t*2)*.1,pos.z);
   [rangeRing,rangeFill,sweep].forEach(m=>m.position.set(pos.x,m===rangeRing?.1:.08,pos.z));sweep.rotation.z=-t*1.2;
   rangeRing.scale.setScalar(1+Math.sin(t*2)*.015);tgtMark.material.opacity=.5+Math.sin(t*6)*.4;tgtMark.rotation.z=t*2;
   sun.position.copy(pos).addScaledVector(SUNDIR,200);sun.target.position.copy(pos);
   MS.userData.sky.position.copy(MC.position);MS.userData.sunS.position.copy(MC.position).addScaledVector(SUNDIR,1200);if(MS.userData.stars)MS.userData.stars.position.copy(MC.position);
-  waterTex.offset.x=t*.05;
+  waterTex.offset.x=t*.05;arrowTex.offset.x=-t*.8;
   spotObjs.forEach((o,i)=>{const d=dist2(o.g),inn=d<=RANGE+8,r=ready(o.s);
    o.gem.rotation.y=t*1.2;o.gem.position.y=o.halo.position.y=26+Math.sin(t*2+i);if(o.lm.userData.flag){const f=o.lm.userData.flag.geometry.attributes.position;for(let j=0;j<f.count;j++){const x=f.getX(j);f.setZ(j,Math.sin(x*1.6-t*5)*.25*(x+2.1)/4.2)}f.needsUpdate=true}if(o.lm.userData.boat)o.lm.userData.boat.rotation.z=Math.sin(t*1.3)*.05;o.gem.scale.setScalar(inn&&r?1.25+Math.sin(t*5)*.1:1);
    o.gem.material.color.set(r?o.s.color:'#b9c6c9');o.gem.material.emissive.set(r?o.s.color:'#000000');o.beam.visible=o.halo.visible=o.spark.visible=r;o.beam.material.opacity=inn?.32:.16;o.halo.material.opacity=(inn?.8:.5)+Math.sin(t*3+i)*.15;o.guard.visible=r;animCreature(o.guard,t,i);
@@ -867,7 +917,7 @@ function loop(now){if(!running)return;const dt=Math.min(.05,Math.max(0,(now-last
    const la=moving?Math.min(18,dist*.08):0;camLook.set(pos.x+Math.sin(av.rotation.y)*la,6,pos.z+Math.cos(av.rotation.y)*la);
    if(!camT.lengthSq()||camT.distanceToSquared(camLook)>4e4)camT.copy(camLook);camT.lerp(camLook,kf);
    MC.position.set(camT.x+Math.sin(yaw)*dist*Math.cos(pitch),dist*Math.sin(pitch)+6,camT.z+Math.cos(yaw)*dist*Math.cos(pitch));MC.lookAt(camT)}
-  if((nearT-=dt)<0){nearT=.4;drawNear();updateEvent();drawEv();drawRadar();if(gps)setMode(useGPS);
+  if((nearT-=dt)<0){nearT=.4;drawNear();updateEvent();drawEv();drawRadar();updateRoute();if(gps)setMode(useGPS);
    const o=nearestSpot();if(o){const dx=o.g.position.x-pos.x,dz=o.g.position.z-pos.z,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
     $('#compass svg').style.transform='rotate('+Math.atan2(dx*rx+dz*rz,dx*fx+dz*fz)+'rad)'}}
   R.render(MS,MC);
@@ -892,7 +942,7 @@ applyLang();drawChips();startGPS();
 requestAnimationFrame(loop);
 $('#loadMsg').textContent=L('载入芦骨地图…','Loading the Lukut map…');
 const ready0=performance.now();
-fetch('lukut-map.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{buildMap(D);indexMap(D);updateEvent();go()}).catch(e=>{console.error(e);$('#loadMsg').textContent=L('地图载入失败，请检查网络后重开','Map failed to load. Check your connection and reload.')});
+fetch('lukut-map.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{buildMap(D);indexMap(D);buildGraph(D);updateEvent();go()}).catch(e=>{console.error(e);$('#loadMsg').textContent=L('地图载入失败，请检查网络后重开','Map failed to load. Check your connection and reload.')});
 function go(){setTimeout(()=>{$('#loading').classList.add('off');setTimeout(()=>$('#loading').style.display='none',500);if(!S.tut)tutorial();else tip(L('点地面走路 · 拖动转视角/调角度 · 双指缩放旋转 · 双击拉近','Tap ground to walk · drag to turn/tilt · pinch to zoom & twist · double-tap to zoom'),4200)},Math.max(0,600-(performance.now()-ready0)))}
 window.__game={openAR,walkTo,SPOTS,pos,openSheet,S,applyLang,get mode(){return mode}};
 }

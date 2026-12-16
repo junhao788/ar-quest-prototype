@@ -9,6 +9,7 @@ Play: https://junhao788.github.io/ar-quest-prototype/
 - Catching a spot's guardian draws an A / B / C badge; collect all three to redeem a gift
 - Map camera: pinch to zoom, two-finger twist to rotate, drag to turn and tilt, double-tap to zoom, smooth follow while walking
 - Map events: creatures spawn by area and time (Glowfin near the river, Tinbit around the fort, Swifty and Bao Bao in the old town, Lantern Pip at night); a limited-time golden creature appears somewhere in town every 20 minutes for 3× XP; a nearby-creature radar
+- Route guidance along real roads to any spot or the event creature, with an animated path, distance and walking time; simulated mode walks the route
 - Real camera, GPS and gyroscope work when opened over https on a phone; otherwise it falls back to simulated walking
 - Levels and XP, orb count, wild creatures that dodge and flee, sound and vibration
 - Day / night map by local time, compass to the nearest spot, first-run tutorial, AR on/off toggle
