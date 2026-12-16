@@ -42,6 +42,15 @@ svg.ic{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke
 #modeBtn i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b8cdd2;margin-right:5px;font-style:normal}
 #modeBtn.live i{background:var(--ok);box-shadow:0 0 0 3px #2fbf7140}
 #bottom{left:0;right:0;bottom:0;padding:0 12px calc(14px + var(--sb));display:grid;gap:10px;justify-items:center}
+#evBar{display:none;border-radius:99px;min-height:40px;padding:3px 14px 3px 4px;font-size:13px;color:var(--ink);align-items:center;gap:8px;background:linear-gradient(90deg,#fff1b8f2,#fffffff0);box-shadow:0 0 0 2px #ffd23f,0 6px 20px #0f273033;white-space:nowrap;max-width:100%}
+#evBar.on{display:flex}#evBar img{width:32px;height:32px;flex:none;filter:sepia(.9) saturate(2.6) hue-rotate(-8deg) brightness(1.05)}#evBar b{color:#a86b00}#evBar.done{opacity:.75}#evBar.done img{filter:grayscale(1) opacity(.6)}
+#radar{right:12px;top:calc(124px + var(--st));display:grid;gap:6px;justify-items:end}
+#radar .hd{font:800 11px "Baloo 2";color:#fff;text-shadow:0 1px 3px #000a;letter-spacing:.08em;display:flex;align-items:center;gap:5px}
+#radar .hd i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:glow 1s infinite alternate}
+#radar button{display:flex;align-items:center;gap:2px;border-radius:16px;padding:2px 9px 2px 2px;min-height:42px;font:800 13px "Baloo 2";color:var(--ink)}
+#radar img{width:38px;height:38px;flex:none}
+#radar button.gold{box-shadow:0 0 0 2px #ffd23f,0 6px 20px #0f273033}#radar button.gold img{filter:sepia(.9) saturate(2.6) hue-rotate(-8deg) brightness(1.05)}
+#radar button.in{background:var(--ok);color:#fff;animation:glow 1.2s ease-in-out infinite alternate}
 #near{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:4px;scrollbar-width:none}
 #near::-webkit-scrollbar{display:none}
 #near button{flex:none;color:var(--ink);font-size:13px;min-height:44px;padding:4px 12px 4px 8px;white-space:nowrap;display:flex;align-items:center;gap:6px}
@@ -164,7 +173,9 @@ details ol{padding-inline-start:20px;margin:8px 0;font-size:14px}
     </div>
   </div>
 </div>
+<div class="hud" id="radar"></div>
 <div class="hud" id="bottom">
+  <button id="evBar"></button>
   <div id="near"></div>
   <div class="dock">
     <div class="orbs glass"><i></i><span id="orbN">0</span></div>
@@ -238,7 +249,8 @@ const CRE={
  tin:{name:['锡矿精','Tinbit'],move:'hop',rate:.55,flee:.15},
  fish:{name:['河灯鱼','Glowfin'],move:'swim',rate:.45,flee:.25},
  swift:{name:['燕燕','Swifty'],move:'flap',rate:.45,flee:.3},
- bun:{name:['包子仔','Bao Bao'],move:'hop',rate:.6,flee:.1}
+ bun:{name:['包子仔','Bao Bao'],move:'hop',rate:.6,flee:.1},
+ lantern:{name:['灯笼仔','Lantern Pip'],move:'float',rate:.5,flee:.2}
 };
 SPOTS.forEach(s=>{s.e=(s.lng-LUKUT.lng)*111320*Math.cos(LUKUT.lat*Math.PI/180);s.n=(s.lat-LUKUT.lat)*111320});
 const GIFT=['芦骨伴手礼 + 包车一日游券（示范）','Lukut gift hamper + day-trip car charter (demo)'];
@@ -534,8 +546,54 @@ const tgtMark=flatM(new T.RingGeometry(2,3,32),'#ff3d7f',1);tgtMark.visible=fals
 /* 野生精灵 */
 const wild=[];const TYPES=Object.keys(CRE);
 const pos=new T.Vector3(START.e,0,-START.n);
-function spawnWild(){while(wild.length<6){const a=Math.random()*Math.PI*2,d=30+Math.random()*90,c=makeCreature(TYPES[Math.random()*TYPES.length|0]);
- c.position.set(pos.x+Math.cos(a)*d,0,pos.z+Math.sin(a)*d);c.rotation.y=Math.random()*6;c.scale.setScalar(.01);c.userData.kind='wild';c.userData.ph=Math.random()*6;c.userData.born=performance.now();shadowCast(c);MS.add(c);wild.push(c)}}
+function spawnWild(){let n=0;while(wild.length<6&&n++<20){const a=Math.random()*Math.PI*2,d=30+Math.random()*90,x=pos.x+Math.cos(a)*d,z=pos.z+Math.sin(a)*d;
+ if(MAPD&&inBuilding(x,-z,MAPD))continue;const c=makeCreature(pickW(spawnWeights(x,-z)));
+ c.position.set(x,0,z);c.rotation.y=Math.random()*6;c.scale.setScalar(.01);c.userData.kind='wild';c.userData.ph=Math.random()*6;c.userData.born=performance.now();c.userData.life=150000+Math.random()*150000;shadowCast(c);MS.add(c);wild.push(c)}}
+/* 区域 + 时间刷新：河边多河灯鱼，古堡多锡矿精，老街多燕燕/包子仔，晚上出灯笼仔 */
+var MAPD=null;const WGRID=new Set(),EVPTS=[];
+function indexMap(D){MAPD=D;const C=40,add=(x,y)=>WGRID.add(Math.floor(x/C)+','+Math.floor(y/C));
+ D.rivers.forEach(r=>{const p=r.p;for(let i=0;i+3<p.length;i+=2){const n=Math.max(1,Math.ceil(Math.hypot(p[i+2]-p[i],p[i+3]-p[i+1])/15));for(let k=0;k<=n;k++)add(p[i]+(p[i+2]-p[i])*k/n,p[i+1]+(p[i+3]-p[i+1])*k/n)}});
+ D.water.forEach(o=>{const p=o.p;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let j=0;j<p.length;j+=2){x0=Math.min(x0,p[j]);x1=Math.max(x1,p[j]);y0=Math.min(y0,p[j+1]);y1=Math.max(y1,p[j+1])}
+  for(let gx=Math.floor(x0/C);gx<=Math.floor(x1/C);gx++)for(let gy=Math.floor(y0/C);gy<=Math.floor(y1/C);gy++)if(inPoly((gx+.5)*C,(gy+.5)*C,p))WGRID.add(gx+','+gy)});
+ D.roads.forEach(r=>{const p=r.p;for(let j=0;j<p.length;j+=2){const x=p[j],y=p[j+1];if(Math.abs(x)<650&&Math.abs(y)<650&&![[0,0],[12,0],[-12,0],[0,12],[0,-12]].some(([u,v])=>inBuilding(x+u,y+v,D))&&!nearWater(x,y))EVPTS.push([x,y])}})}
+function nearWater(x,y){const gx=Math.floor(x/40),gy=Math.floor(y/40);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(WGRID.has((gx+i)+','+(gy+j)))return true;return false}
+const isNight=()=>{const h=new Date().getHours();return h>=19||h<6};
+function spawnWeights(x,y){const h=new Date().getHours(),w={tin:1,fish:.5,swift:1,bun:1.2,lantern:0},sp=id=>{const s=SPOTS.find(o=>o.id===id);return Math.hypot(x-s.e,y-s.n)};
+ if(nearWater(x,y))w.fish+=4;if(sp('A')<220)w.tin+=3;if(sp('C')<220){w.swift+=3;w.bun+=1.5}
+ if(isNight()){w.lantern=sp('C')<300?5:2.5;w.swift*=.3;w.bun*=.6}else if(h>=6&&h<10)w.bun+=1.5;return w}
+function pickW(w){let r=Math.random()*Object.values(w).reduce((a,b)=>a+b,0);for(const k in w){r-=w[k];if(r<0)return k}return'bun'}
+
+/* 限时活动：每 20 分钟一个金色精灵出现在镇上某处（所有玩家同一地点） */
+const EV_MS=20*60000,EV_R=30;var evId=-1,ev=null,evCre=null;
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function goldify(c){c.traverse(o=>{if(o.isMesh&&!o.userData.noLine&&o.material&&o.material.isMeshToonMaterial){const m=o.material.clone();m.color.lerp(new T.Color('#ffc93c'),.6);m.emissive=new T.Color('#6a4200');o.material=m}});c.userData.shiny=true;return c}
+const evG=new T.Group();{const b=new T.Mesh(new T.CylinderGeometry(3,6,80,24,1,true),new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.3,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false}));b.position.y=40;
+ const r=new T.Mesh(new T.RingGeometry(EV_R-1.6,EV_R,64),new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.85,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.y=.16;
+ const f=new T.Mesh(new T.CircleGeometry(EV_R,48),new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.14,depthWrite:false}));f.rotation.x=-Math.PI/2;f.position.y=.14;
+ evG.add(b,r,f);evG.userData={beam:b,ring:r};evG.visible=false;MS.add(evG)}
+function updateEvent(){const id=Math.floor(Date.now()/EV_MS);
+ if(id!==evId&&EVPTS.length){evId=id;if(evCre){MS.remove(evCre);evCre=null}
+  const r=rng(id*7919+13),pool=isNight()?['lantern','fish','tin','swift','bun']:['tin','fish','swift','bun'],p=EVPTS[r()*EVPTS.length|0];
+  ev={id,type:pool[r()*pool.length|0],x:p[0],z:-p[1],end:(id+1)*EV_MS};evG.position.set(ev.x,0,ev.z)}
+ if(!ev)return;const done=S.ev===ev.id;evG.visible=true;
+ if(!done&&!evCre){evCre=goldify(makeCreature(ev.type));evCre.position.set(ev.x,0,ev.z);evCre.rotation.y=Math.random()*6;evCre.scale.setScalar(7.5);Object.assign(evCre.userData,{kind:'wild',ph:1,born:0,ev:ev.id});shadowCast(evCre);MS.add(evCre)}
+ if(done&&evCre){MS.remove(evCre);evCre=null}}
+const mmss=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60;return m+':'+(s<10?'0':'')+s};
+function drawEv(){const b=$('#evBar');if(!ev){b.className='';return}const done=S.ev===ev.id,left=mmss(ev.end-Date.now()),d=Math.round(Math.hypot(ev.x-pos.x,ev.z-pos.z)),nm=N(CRE[ev.type].name);
+ b.className='on'+(done?' done':'');
+ b.innerHTML=`<img src="${portrait(ev.type)}" alt=""><span>${done?L('✓ 活动完成 · 下一场 '+left,'✓ Event cleared · next in '+left):`<b>⚡ ${L('金色'+nm,'Golden '+nm)}</b> · ${L('剩 '+left,left+' left')} · ${d<=EV_R?L('就在这里！','You are here!'):d+' m'}`}</span>`}
+$('#evBar').onclick=()=>{if(!ev)return;sfx('tap');const nm=N(CRE[ev.type].name);
+ if(S.ev===ev.id)return tip(L('这一场已完成，每 20 分钟有新的金色精灵','Cleared! A new golden creature appears every 20 min'));
+ yawT=yawT+Math.atan2(Math.sin(Math.atan2(-(ev.x-pos.x),-(ev.z-pos.z))-yawT),Math.cos(Math.atan2(-(ev.x-pos.x),-(ev.z-pos.z))-yawT));
+ tip(L('限时活动：抓到金色'+nm+'得 3 倍经验 + 5 颗探索球','Event: catch the Golden '+nm+' for 3× XP + 5 orbs'),3600);
+ if(!useGPS&&evCre)walkTo(evCre.position.clone().add(new T.Vector3(0,0,6)))};
+/* 附近雷达 */
+var radarKey='',radarList=[];
+function drawRadar(){const list=[...wild,...(evCre?[evCre]:[])].map(c=>({c,d:dist2(c)})).sort((a,b)=>a.d-b.d).slice(0,3);
+ const key=list.map(o=>o.c.uuid+':'+Math.round(o.d/5)).join()+L('z','e');if(key===radarKey)return;radarKey=key;radarList=list.map(o=>o.c);
+ $('#radar').innerHTML=list.length?`<span class="hd"><i></i>${L('附近','NEARBY')}</span>`+list.map((o,i)=>{const inn=o.d<=RANGE;return`<button class="glass${o.c.userData.shiny?' gold':''}${inn?' in':''}" data-i="${i}"><img src="${portrait(o.c.userData.type)}" alt="">${inn?L('抓！','GO!'):Math.round(o.d)+'m'}</button>`}).join(''):''}
+$('#radar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=radarList[+b.dataset.i];if(!c||!c.parent)return;sfx('tap');const d=dist2(c),nm=(c.userData.shiny?L('金色','Golden '):'')+N(CRE[c.userData.type].name);
+ if(d<=RANGE)return openAR(c.userData.type,null,c);if(useGPS)return tip(L(nm+' 在 '+Math.round(d)+' 米外',nm+' is '+Math.round(d)+' m away'));walkTo(c.position.clone().add(new T.Vector3(0,0,5)));tip(L('走去 ','Walking to ')+nm)};
 function removeWild(c){const i=wild.indexOf(c);if(i>=0)wild.splice(i,1);MS.remove(c)}
 
 /* ---------- 等级 ---------- */
@@ -584,7 +642,7 @@ const ray=new T.Raycaster(),ndc=new T.Vector2();
 function rootOf(o){while(o&&!o.userData.kind)o=o.parent;return o}
 function mapTap(e){
  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,MC);
- const hit=ray.intersectObjects([...spotObjs.map(o=>o.g),...wild],true).map(h=>rootOf(h.object)).find(Boolean);
+ const hit=ray.intersectObjects([...spotObjs.map(o=>o.g),...wild,...(evCre?[evCre]:[])],true).map(h=>rootOf(h.object)).find(Boolean);
  if(hit){sfx('tap');const d=dist2(hit);
   if(d>RANGE+(hit.userData.kind==='spot'?8:0)){tip(L('太远了（'+Math.round(d)+' 米），要进入白色圆圈范围','Too far ('+Math.round(d)+' m). Get inside the white circle.'));if(!useGPS)walkTo(hit.position);return}
   if(hit.userData.kind==='spot'){const s=hit.userData.s;if(!ready(s)){tip(L(N(s.name)+' 已完成，'+coolLeft(s)+'可以再玩',N(s.name)+' done. Play again '+coolLeft(s)));return}openAR(s.guard,s)}
@@ -643,9 +701,9 @@ async function openAR(type,spot,wildObj){
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}
  if(S.orbs<=0){S.orbs=10;save();drawLv();tip(L('探索球用完了，送你 10 颗','Out of orbs. Here are 10 more'))}
  $('#tip').classList.remove('on');mode='ar';foeCtx={type,spot,wildObj,throws:0};anchored=false;target=null;tgtMark.visible=false;dodge=0;
- if(foe)AS.remove(foe);foe=makeCreature(type);foe.position.set(0,ARGROUND,-4);AS.add(foe);
+ if(foe)AS.remove(foe);foe=makeCreature(type);if(wildObj&&wildObj.userData.shiny)goldify(foe);foe.position.set(0,ARGROUND,-4);AS.add(foe);
  AC.position.set(0,0,0);AC.quaternion.identity();restOrb();
- ['#top','#bottom','#credit'].forEach(s=>$(s).style.display='none');$('#arTop').style.display='flex';$('#arBottom').style.display='block';$('#vig').style.display='block';
+ ['#top','#bottom','#credit','#radar'].forEach(s=>$(s).style.display='none');$('#arTop').style.display='flex';$('#arBottom').style.display='block';$('#vig').style.display='block';
  drawArTop();$('#arHint').textContent=L('往上滑，丢出探索球','Swipe up to throw');
  camLive=false;camErr=L('开启镜头中…','Starting camera…');bg();
  sfx('tap');foe.scale.setScalar(.01);tween(450,k=>foe&&foe.scale.setScalar(Math.max(.01,ease(k))));
@@ -653,12 +711,12 @@ async function openAR(type,spot,wildObj){
  if(mode!=='ar'){stopCam();return}
  bg();
 }
-function drawArTop(){if(!foeCtx)return;const{type,spot}=foeCtx;$('#arName').textContent=N(CRE[type].name);
- $('#arSub').innerHTML=(spot?L(N(spot.name)+' 守护精灵','Guardian of '+N(spot.name)):L('野生精灵','Wild creature'))+(S.dex[type]?' · '+L('已收集 ','caught ')+S.dex[type]:'<span class="tag">'+L('新发现','NEW')+'</span>')}
+function drawArTop(){if(!foeCtx)return;const{type,spot}=foeCtx;$('#arName').textContent=(foeCtx.wildObj&&foeCtx.wildObj.userData.shiny?L('金色','Golden '):'')+N(CRE[type].name);
+ $('#arSub').innerHTML=(spot?L(N(spot.name)+' 守护精灵','Guardian of '+N(spot.name)):foeCtx.wildObj&&foeCtx.wildObj.userData.shiny?L('⚡ 限时活动 · 3 倍经验','⚡ Event · 3× XP'):L('野生精灵','Wild creature'))+(S.dex[type]?' · '+L('已收集 ','caught ')+S.dex[type]:'<span class="tag">'+L('新发现','NEW')+'</span>')}
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}camLive=false;$('#cam').style.display='none'}
 $('#arToggle').onclick=async()=>{S.arOff=!S.arOff;save();if(!S.arOff&&!camLive)camLive=await startCam();bg()};
 function closeAR(){stopCam();mode='map';foeCtx=null;if(foe){AS.remove(foe);foe=null}orb.visible=false;swipe=null;trail.forEach(m=>m.visible=false);$('#vig').style.display='none';
- ['#top','#bottom','#credit'].forEach(s=>$(s).style.display='');$('#arTop').style.display='none';$('#arBottom').style.display='none';drawNear();drawChips();drawLv()}
+ ['#top','#bottom','#credit','#radar'].forEach(s=>$(s).style.display='');$('#arTop').style.display='none';$('#arBottom').style.display='none';drawNear();drawChips();drawLv()}
 $('#flee').onclick=()=>{closeAR();tip(L('安全离开','Got away safely'))};
 
 /* 陀螺仪 */
@@ -696,13 +754,14 @@ async function capture(){
  if(mode!=='ar')return;
  const nm=N(CRE[foeCtx.type].name);
  if(!ok){
-  if(!foeCtx.spot&&Math.random()<CRE[foeCtx.type].flee){sfx('flee');foe.position.copy(fp);foe.visible=true;await tween(250,k=>foe.scale.setScalar(Math.max(.001,k)));$('#arHint').textContent=L('它逃跑了…','It ran away…');
+  if(!foeCtx.spot&&!(foeCtx.wildObj&&foeCtx.wildObj.userData.shiny)&&Math.random()<CRE[foeCtx.type].flee){sfx('flee');foe.position.copy(fp);foe.visible=true;await tween(250,k=>foe.scale.setScalar(Math.max(.001,k)));$('#arHint').textContent=L('它逃跑了…','It ran away…');
    await tween(600,k=>{foe.position.y=fp.y+k*3;foe.scale.setScalar(Math.max(.001,1-k))});removeWild(foeCtx.wildObj);await sleep(500);closeAR();tip(L(nm+' 逃跑了',nm+' ran away'));return}
   sfx('miss');$('#arHint').textContent=L('逃出来了！再丢一次','It broke free! Try again');foe.position.copy(fp);foe.visible=true;await tween(250,k=>foe.scale.setScalar(Math.max(.001,k)));restOrb();return}
  $('#arHint').textContent=L('抓到了！','Gotcha!');sfx('catch');buzz([30,40,80]);await burst(orb.position.clone());orbState='done';
  const first=!S.dex[foeCtx.type];S.dex[foeCtx.type]=(S.dex[foeCtx.type]||0)+1;
- const xp=(foeCtx.spot?300:100)+q[2]+(first?200:0)+(foeCtx.throws===1?50:0),orbs=foeCtx.spot?5:1;
- const tags=`<div class="reward"><span>+${xp} XP</span><span>+${orbs} ${L('探索球','orbs')}</span>${first?'<span class="hl">'+L('新发现！','New!')+'</span>':''}${foeCtx.throws===1?'<span class="hl">'+L('一球命中','First throw')+'</span>':''}</div>`;
+ const gold=!!(foeCtx.wildObj&&foeCtx.wildObj.userData.shiny);if(gold){S.ev=foeCtx.wildObj.userData.ev;S.gold=(S.gold||0)+1}
+ const xp=((foeCtx.spot?300:100)+q[2]+(first?200:0)+(foeCtx.throws===1?50:0))*(gold?3:1),orbs=foeCtx.spot?5:gold?6:1;
+ const tags=`<div class="reward"><span>+${xp} XP</span><span>+${orbs} ${L('探索球','orbs')}</span>${first?'<span class="hl">'+L('新发现！','New!')+'</span>':''}${foeCtx.throws===1?'<span class="hl">'+L('一球命中','First throw')+'</span>':''}${gold?'<span class="hl">'+L('活动 3 倍！','Event 3×!')+'</span>':''}</div>`;
  gain(xp,orbs);
  if(foeCtx.spot){S.played[foeCtx.spot.id]=Date.now();save();prize(foeCtx.spot,tags)}
  else{removeWild(foeCtx.wildObj);
@@ -774,7 +833,7 @@ function applyLang(){document.documentElement.lang=EN()?'en':'zh';document.title
  $('#langBtn').textContent=EN()?'中文':'EN';
  $('#flowList').innerHTML=(EN()?['Walk to a light pillar until you are inside the white circle. The arrow at bottom right leads you to the nearest spot.','Tap the spot and open the camera. The spot guardian appears in the real scene.','Swipe up to throw an orb. Hit it when the coloured ring is smallest for the best chance.','Catching a guardian draws an A, B or C badge. Each spot favours its own badge and can be played once every '+COOLDOWN_H+' hours.','Wild creatures on the way can be caught too, for XP, orbs and your creature log.','Collect A + B + C to get a voucher code. Staff scan it or hold to confirm.']
   :['走到地图上的光柱附近，进入白色圆圈范围。按右下角箭头会带你去最近的地点。','点地点，开镜头。地点守护精灵出现在真实画面里。','往上滑丢探索球，彩色圈缩到最小时命中，最容易抓到。','抓到地点守护精灵就抽奖：A、B 或 C 徽章，在哪个地点抽，那个地点的徽章机率最高。每个地点每 '+COOLDOWN_H+' 小时可以玩一次。','路上的野生精灵也可以抓，收进图鉴、加经验和探索球。','集齐 A + B + C 生成兑换码，柜台扫码或长按核销。']).map(x=>'<li>'+x+'</li>').join('');
- drawLabels();drawNear();drawLv();setMode(useGPS);drawArTop();if(mode==='ar')bg();if($('#sheet').classList.contains('on'))openSheet()}
+ drawLabels();drawNear();drawLv();radarKey='';drawRadar();drawEv();setMode(useGPS);drawArTop();if(mode==='ar')bg();if($('#sheet').classList.contains('on'))openSheet()}
 $('#langBtn').onclick=()=>{S.lng=EN()?'zh':'en';save();sfx('tap');applyLang()};
 
 /* ---------- 主循环 ---------- */
@@ -801,13 +860,14 @@ function loop(now){if(!running)return;const dt=Math.min(.05,Math.max(0,(now-last
    o.gem.material.color.set(r?o.s.color:'#b9c6c9');o.gem.material.emissive.set(r?o.s.color:'#000000');o.beam.visible=o.halo.visible=o.spark.visible=r;o.beam.material.opacity=inn?.32:.16;o.halo.material.opacity=(inn?.8:.5)+Math.sin(t*3+i)*.15;o.guard.visible=r;animCreature(o.guard,t,i);
    const pk=(t*.6+i*.3)%1;o.pulse.visible=r;o.pulse.scale.setScalar(1+pk*(inn?2.5:1.5));o.pulse.material.opacity=(1-pk)*.6;
    if(r){const a=o.spark.geometry.attributes.position;for(let j=0;j<a.count;j++){let y=a.getY(j)+dt*6;if(y>32)y=0;a.setY(j,y)}a.needsUpdate=true}});
-  for(const c of[...wild]){animCreature(c,t,c.userData.ph);const age=(now-c.userData.born)/400;if(age<1)c.scale.setScalar(6*Math.max(.01,ease(age)));if(c.position.distanceTo(pos)>170)removeWild(c)}spawnWild();
+  for(const c of[...wild]){animCreature(c,t,c.userData.ph);const age=(now-c.userData.born)/400;if(age<1)c.scale.setScalar(6*Math.max(.01,ease(age)));if(c.position.distanceTo(pos)>170||now-c.userData.born>c.userData.life)removeWild(c)}spawnWild();
+  if(evG.visible){evG.userData.beam.material.opacity=.22+Math.sin(t*3)*.08;evG.userData.ring.scale.setScalar(1+Math.sin(t*2)*.03)}if(evCre)animCreature(evCre,t,1);
   clouds.forEach((c,i)=>{c.position.x+=dt*(2+i%3);if(c.position.x-pos.x>800)c.position.x=pos.x-800});
   {const k=1-Math.exp(-dt*8),kf=1-Math.exp(-dt*4);yaw+=(yawT-yaw)*k;dist+=(distT-dist)*k;pitch+=(pitchT-pitch)*k;
    const la=moving?Math.min(18,dist*.08):0;camLook.set(pos.x+Math.sin(av.rotation.y)*la,6,pos.z+Math.cos(av.rotation.y)*la);
    if(!camT.lengthSq()||camT.distanceToSquared(camLook)>4e4)camT.copy(camLook);camT.lerp(camLook,kf);
    MC.position.set(camT.x+Math.sin(yaw)*dist*Math.cos(pitch),dist*Math.sin(pitch)+6,camT.z+Math.cos(yaw)*dist*Math.cos(pitch));MC.lookAt(camT)}
-  if((nearT-=dt)<0){nearT=.4;drawNear();if(gps)setMode(useGPS);
+  if((nearT-=dt)<0){nearT=.4;drawNear();updateEvent();drawEv();drawRadar();if(gps)setMode(useGPS);
    const o=nearestSpot();if(o){const dx=o.g.position.x-pos.x,dz=o.g.position.z-pos.z,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
     $('#compass svg').style.transform='rotate('+Math.atan2(dx*rx+dz*rz,dx*fx+dz*fz)+'rad)'}}
   R.render(MS,MC);
@@ -832,7 +892,7 @@ applyLang();drawChips();startGPS();
 requestAnimationFrame(loop);
 $('#loadMsg').textContent=L('载入芦骨地图…','Loading the Lukut map…');
 const ready0=performance.now();
-fetch('lukut-map.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{buildMap(D);go()}).catch(e=>{console.error(e);$('#loadMsg').textContent=L('地图载入失败，请检查网络后重开','Map failed to load. Check your connection and reload.')});
+fetch('lukut-map.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{buildMap(D);indexMap(D);updateEvent();go()}).catch(e=>{console.error(e);$('#loadMsg').textContent=L('地图载入失败，请检查网络后重开','Map failed to load. Check your connection and reload.')});
 function go(){setTimeout(()=>{$('#loading').classList.add('off');setTimeout(()=>$('#loading').style.display='none',500);if(!S.tut)tutorial();else tip(L('点地面走路 · 拖动转视角/调角度 · 双指缩放旋转 · 双击拉近','Tap ground to walk · drag to turn/tilt · pinch to zoom & twist · double-tap to zoom'),4200)},Math.max(0,600-(performance.now()-ready0)))}
 window.__game={openAR,walkTo,SPOTS,pos,openSheet,S,applyLang,get mode(){return mode}};
 }
